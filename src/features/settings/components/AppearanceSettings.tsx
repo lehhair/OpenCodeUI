@@ -547,6 +547,7 @@ function SavedSnippetItem({
 const LANGUAGE_OPTIONS = [
   { value: 'en', labelKey: 'appearance.languages.en' },
   { value: 'zh-CN', labelKey: 'appearance.languages.zh-CN' },
+  { value: 'ar', labelKey: 'appearance.languages.ar' },
 ] as const
 
 function LanguagePicker({
