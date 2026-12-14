@@ -1,0 +1,320 @@
+{
+  "header": {
+    "openCode": "OpenCode",
+    "newChat": "محادثة جديدة",
+    "openSidebar": "افتح الشريط الجانبي",
+    "clickToRename": "انقر لإعادة التسمية",
+    "shareSession": "صدّر الجلسة",
+    "moreActions": "إجراءات الجلسة",
+    "exportSessionDesc": "صدّر كملف JSON يمكن استيراده على جهاز آخر",
+    "closeBottomPanel": "أغلق اللوحة السفلية",
+    "openBottomPanel": "افتح اللوحة السفلية",
+    "closePanel": "أغلق اللوحة",
+    "openPanel": "افتح اللوحة"
+  },
+  "sessionMove": {
+    "title": "انقل إلى مجلد / شجرة عمل",
+    "local": "محلي (جذر المشروع)",
+    "empty": "لا مجلدات للنقل إليها",
+    "newWorktree": "أنشئ وانقل",
+    "newWorktreeSection": "شجرة عمل جديدة",
+    "newWorktreePlaceholder": "اسم شجرة العمل الجديدة",
+    "runningTitle": "الجلسة قيد التشغيل، لا يمكن النقل"
+  },
+  "sessionBackground": {
+    "move": "انقل إلى الخلفية ({{count}})"
+  },
+  "websearch": {
+    "title": "بحث ويب من طرف ثالث",
+    "minimize": "صغّر",
+    "description": "اختر مزوّد البحث الذي يستخدمه الوكلاء للبحث في الويب",
+    "provider": "مزوّد البحث",
+    "any": "أي",
+    "disable": "لا تستخدم البحث",
+    "enable": "فعّل",
+    "loadFailed": "تعذّر تحميل مزوّدي البحث.",
+    "empty": "لا مزوّدو بحث متاحون.",
+    "failed": "تعذّر حفظ اختيارك. يُرجى المحاولة مرة أخرى.",
+    "retry": "إعادة المحاولة"
+  },
+  "chatArea": {
+    "loadingSession": "جارٍ تحميل الجلسة...",
+    "loadingHistory": "جارٍ تحميل السجل...",
+    "dropFolderToAddProject": "أضف كمشروع",
+    "dropFolderToAddProjectHint": "أفلت مجلدًا هنا"
+  },
+  "emptyState": {
+    "title": "ابدأ محادثة جديدة",
+    "description": "اختر مجلد عمل لهذه الجلسة",
+    "workingDirectory": "مجلد العمل",
+    "enterAbsolutePath": "أدخل مسارًا مطلقًا...",
+    "backToDirectoryList": "رجوع إلى قائمة المجلدات",
+    "selectDirectory": "اختر مجلدًا...",
+    "current": "(الحالي)",
+    "enterCustomPath": "أدخل مسارًا مخصصًا...",
+    "startConversation": "ابدأ المحادثة",
+    "orJustType": "أو اكتب رسالة أدناه لتبدأ بالمجلد الحالي"
+  },
+  "inputBox": {
+    "dropFilesHere": "أفلت الملفات هنا",
+    "replyToAgentMobile": "رُدّ على الوكيل...",
+    "replyToAgent": "رُدّ على الوكيل (@ للإشارة · / للأوامر · ! للصدفة)",
+    "shellPlaceholder": "أمر صدفة (esc للخروج · ⌫ في حقل فارغ يعيد !)",
+    "shellMode": "الصدفة"
+  },
+  "attachment": {
+    "folderUnsupported": {
+      "title": "المجلدات غير مدعومة",
+      "body": "{{names}} مجلد — أفلت ملفات بدلًا من ذلك، أو اضغطه أولًا"
+    },
+    "tooLarge": {
+      "title": "الملف كبير جدًا: {{name}}",
+      "body": "يتجاوز حد {{max}} لكل رفع؛ ولم يُرفق."
+    },
+    "uploadFailed": {
+      "title": "فشل رفع المرفق: {{name}}",
+      "body": "{{name}}\n{{reason}}\nاستخدم أيقونة إعادة المحاولة على المرفق، أو أزله.",
+      "reason": {
+        "network": "تعذّر الوصول إلى الخادم (خطأ شبكة أو مهلة)",
+        "unauthorized": "رفض الخادم الرفع (فشلت المصادقة)",
+        "server": "فشل الخادم في معالجة الرفع؛ تحقق من سجلاته",
+        "unknown": "خطأ غير معروف"
+      }
+    },
+    "readFailed": {
+      "title": "تعذّرت قراءة الملف: {{name}}",
+      "body": "رفض المتصفح قراءة هذا الملف؛ ولم يُرفق."
+    }
+  },
+  "shellMessage": {
+    "timeout": "انتهت مهلة الأمر",
+    "killed": "أُنهي الأمر"
+  },
+  "modelSelector": {
+    "selectModel": "اختر نموذجًا",
+    "searchModels": "ابحث في النماذج...",
+    "noModelsFound": "لم يُعثر على نماذج",
+    "tryDifferentKeyword": "جرّب كلمة أخرى",
+    "pinned": "مثبّتة",
+    "recent": "الأحدث",
+    "thinking": "التفكير",
+    "vision": "الرؤية",
+    "unpin": "ألغِ التثبيت",
+    "pinToTop": "ثبّت في الأعلى",
+    "model": "النموذج"
+  },
+  "retryStatus": {
+    "retrying": "جارٍ إعادة المحاولة (المحاولة {{attempt}})",
+    "nextIn": "التالي خلال {{label}}"
+  },
+  "shareDialog": {
+    "title": "صدّر المحادثة",
+    "exportTitle": "صدّر الجلسة",
+    "exportDesc": "صدّر هذه المحادثة إلى ملف JSON يمكن استيراده على جهاز أو خادم آخر.",
+    "exportSession": "صدّر الجلسة",
+    "exporting": "جارٍ التصدير...",
+    "importSession": "استورد جلسة",
+    "importing": "جارٍ الاستيراد...",
+    "exported": "صُدّرت الجلسة.",
+    "imported": "الجلسة المستوردة: {{title}}",
+    "failedExport": "تعذّر تصدير الجلسة",
+    "failedImport": "تعذّر استيراد الجلسة"
+  },
+  "questionDialog": {
+    "title": "سؤال",
+    "moreCount": "+{{count}} أخرى",
+    "minimize": "صغّر",
+    "typeYourAnswer": "اكتب إجابتك..."
+  },
+  "btw": {
+    "title": "سؤال جانبي",
+    "description": "اطرح سؤالًا واحدًا عن هذه المحادثة — يُجاب عنه مباشرة، دون استدعاء أدوات ودون كتابة شيء في النص.",
+    "placeholder": "ماذا تريد أن تعرف؟",
+    "ask": "اسأل",
+    "asking": "جارٍ الإجابة…",
+    "failed": "فشل السؤال الجانبي، يُرجى إعادة المحاولة"
+  },
+  "usageExceeded": {
+    "dontShowAgain": "لا تُظهر مرة أخرى",
+    "freeTier": {
+      "title": "بلغت حد الطبقة المجانية",
+      "description": "استهلكت الطبقة المجانية من OpenCode. سجّل الدخول بحساب OpenCode Console أو أضف مفتاح API الخاص بك للمتابعة.",
+      "actionLabel": "اتخذ إجراءً"
+    },
+    "accountRateLimit": {
+      "title": "بلغت حد معدل الحساب",
+      "description": "يرسل هذا الحساب طلبات بوتيرة عالية جدًا فبلغ حد المعدل. سنعيد المحاولة تلقائيًا، أو يمكنك ترقية حصتك.",
+      "actionLabel": "اعرف المزيد"
+    }
+  },
+  "queue": {
+    "title": "في الانتظار ({{count}})",
+    "steer": "وجّه",
+    "steerTitle": "أدخل في الدور الحالي الآن",
+    "cancel": "إلغاء",
+    "cancelTitle": "أزل من قائمة الانتظار",
+    "queuedLabel": "الدور التالي ({{count}})",
+    "moveToSteering": "أدخل في الدور الحالي",
+    "edit": "اسحب للتحرير",
+    "editCancel": "ألغِ التحرير",
+    "dragReorder": "اسحب لإعادة الترتيب"
+  },
+  "widthDragHint": "اسحب لضبط عرض المحادثة (بدّل نمط الشاشة العريضة لإعادة الضبط)",
+  "inputWidthDragHint": "اسحب لضبط عرض الإدخال (بدّل نمط الشاشة العريضة لإعادة الضبط)",
+  "permissionDialog": {
+    "permission": "الإذن: {{permission}}",
+    "moreCount": "+{{count}} أخرى",
+    "minimize": "صغّر",
+    "fromSubtask": "من مهمة فرعية: {{title}}",
+    "changesPreview": "معاينة التغييرات",
+    "request": "الطلب",
+    "rule": "القاعدة",
+    "allowOnce": "اسمح مرة واحدة",
+    "alwaysAllow": "اسمح دائمًا",
+    "subtaskFallback": "مهمة فرعية",
+    "browserSession": "مؤقت في الواجهة",
+    "thisSession": "دائم في الخادم",
+    "autoApproveEnabled": "تحتفظ الواجهة مؤقتًا بقواعد «اسمح دائمًا». حدّث الصفحة لمسحها.",
+    "changePermissionSettings": "يتولى الخادم أمر «اسمح دائمًا». ويمكنك تغييره في الإعدادات.",
+    "applying": "جارٍ التطبيق…"
+  },
+  "projectDialog": {
+    "typePath": "اكتب المسار...",
+    "parent": ".. (الأعلى)",
+    "noMatchingFolders": "لا مجلدات مطابقة",
+    "addCurrent": "أضف الحالي"
+  },
+  "inputToolbar": {
+    "default": "افتراضي",
+    "attachFile": "أرفق ملفًا",
+    "stopGeneration": "أوقف الإنشاء",
+    "sendingMessage": "جارٍ إرسال الرسالة",
+    "sendMessage": "أرسل الرسالة",
+    "sendFailed": "تعذّر الإرسال",
+    "sendFailedHint": "لم تصل الرسالة إلى الخادم. تحقق من الاتصال وحاول مرة أخرى. وقد احتُفظ بإدخالك.",
+    "steer": "وجّه",
+    "steerHint": "أدخل في الدور الحالي (انقر للإضافة إلى الانتظار بدلًا من ذلك)",
+    "followUp": "في الانتظار",
+    "followUpHint": "أرسل بعد الدور الحالي (انقر للتوجيه بدلًا من ذلك)",
+    "seatMenu": "قائمة النموذج / الجهد / الوكيل",
+    "seatModel": "النموذج",
+    "seatEffort": "جهد التفكير",
+    "seatAgent": "الوكيل",
+    "seatSelectModel": "اختر نموذجًا",
+    "back": "رجوع"
+  },
+  "inputFooter": {
+    "autoApproveOff": "الموافقة التلقائية: معطّلة",
+    "autoApproveSession": "الموافقة التلقائية: هذه الجلسة · انقر لكل الجلسات",
+    "autoApproveGlobal": "الموافقة التلقائية: كل الجلسات · انقر للتعطيل",
+    "pleaseVerify": "يُرجى التحقق من ردود الذكاء الاصطناعي.",
+    "allTasksDone": "كل المهام منتهية",
+    "remaining": "بقي {{count}}",
+    "allDone": "تم الكل",
+    "tasksCount": "{{done}} من {{total}} مهمة",
+    "greatWork": "عمل رائع!",
+    "inProgress": "{{count}} قيد التنفيذ"
+  },
+  "inputActions": {
+    "scrollToBottom": "انتقل إلى الأسفل",
+    "reply": "رد..."
+  },
+  "undoStatus": {
+    "editing": "جارٍ التحرير",
+    "redo": "أعد",
+    "redoAll": "أعد الكل"
+  },
+  "sidebar": {
+    "allProjects": "كل المشاريع",
+    "global": "عام",
+    "globalProjectHint": "مساحة عمل غير مرتبطة بـGit، وعادةً حيث بدأ opencode",
+    "collapseSidebar": "اطوِ الشريط الجانبي",
+    "expandSidebar": "وسّع الشريط الجانبي",
+    "newChat": "محادثة جديدة",
+    "addProject": "أضف مشروعًا...",
+    "searchChats": "ابحث في المحادثات...",
+    "clearSearch": "امسح البحث",
+    "recents": "الأحدث",
+    "active": "نشطة",
+    "noActiveSessions": "لا جلسات نشطة",
+    "notifications": "الإشعارات",
+    "readAll": "اقرأ الكل",
+    "removeProject": "أزل المشروع",
+    "removeProjectConfirm": "أزيل مجلد هذا المشروع من القائمة؟ لن تُحذف الملفات.",
+    "contextUsage": "استخدام السياق",
+    "viewDetails": "اعرض التفاصيل",
+    "appearance": "المظهر",
+    "standardWidth": "العرض القياسي",
+    "wideMode": "النمط العريض",
+    "shareChat": "صدّر المحادثة",
+    "settings": "الإعدادات",
+    "noProjectFoldersYet": "لا مجلدات مشاريع بعد",
+    "addProjectDesc": "أضف مشروعًا لتصفّح المحادثات الأخيرة بحسب المجلد.",
+    "deleteChat": "احذف المحادثة",
+    "deleteChatConfirm": "هل أنت متأكد أنك تريد حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.",
+    "moveFolderUp": "انقل المجلد لأعلى",
+    "moveFolderDown": "انقل المجلد لأسفل",
+    "noChatsInFolder": "لا محادثات في هذا المجلد",
+    "loadFailed": "تعذّر التحميل، انقر لإعادة المحاولة",
+    "showMoreChats": "أظهر محادثات أكثر",
+    "selectedSessions": "حُدّدت {{count}}",
+    "selectedProjects": "{{count}} مشاريع",
+    "selectedMixed": "حُدّد {{sessions}} + {{projects}}",
+    "selectItems": "حدّد عناصر",
+    "manageSessions": "إدارة",
+    "doneManaging": "تم",
+    "deleteSessionsWithCount": "احذف {{count}} جلسة",
+    "removeProjectsWithCount": "أزل {{count}} مشروعًا",
+    "batchDeleteSessions": "احذف {{count}} جلسة",
+    "batchDeleteSessionsConfirm": "هل أنت متأكد أنك تريد حذف {{count}} جلسة؟ لا يمكن التراجع عن هذا الإجراء.",
+    "batchDeleteIncludesCurrent": "الجلسة المفتوحة حاليًا مشمولة. وستنتقل إلى جلسة جديدة بعد الحذف.",
+    "batchRemoveProjects": "أزل {{count}} مشروعًا",
+    "batchRemoveProjectsConfirm": "أزيل {{count}} مشروعًا من القائمة؟ هذا يزيلها من الشريط الجانبي فقط — فلن تُحذف أي جلسات ولن تتأثر أي ملفات على القرص.",
+    "noSubscribedServers": "لا خوادم مشترك بها بعد",
+    "openServerSettings": "افتح إعدادات الخادم",
+    "focusServerHint": "الخادم النشط · انقر عقدة خادم في القائمة للتبديل",
+    "searchResults": "نتائج البحث",
+    "searchHint": "ابحث بالخادم أو المجلد أو اسم المحادثة",
+    "searchFolderUnit": " مجلدات",
+    "searchSessionUnit": " محادثات",
+    "searchServerMatchHint": "تطابق خادم · انقر العنوان لتبديل التركيز",
+    "searchingSessions": "جارٍ البحث في المحادثات…",
+    "dragToReorder": "اسحب لإعادة الترتيب"
+  },
+  "activeSession": {
+    "awaitingPermission": "في انتظار الإذن",
+    "awaitingAnswer": "في انتظار الجواب",
+    "retrying": "جارٍ إعادة المحاولة",
+    "working": "يعمل",
+    "backgroundRunning": "عمل في الخلفية قيد التشغيل",
+    "attempt": "المحاولة {{count}}"
+  },
+  "notification": {
+    "completed": "اكتملت",
+    "error": "خطأ",
+    "permission": "إذن",
+    "question": "سؤال"
+  },
+  "contextDetails": {
+    "context": "السياق",
+    "session": "الجلسة",
+    "messages": "الرسائل",
+    "provider": "المزوّد",
+    "model": "النموذج",
+    "contextLimit": "حد السياق",
+    "totalTokens": "إجمالي الرموز",
+    "usage": "الاستخدام",
+    "totalCost": "التكلفة الإجمالية",
+    "inputTokens": "الإدخال",
+    "outputTokens": "الإخراج",
+    "reasoning": "التفكير",
+    "cacheRW": "الذاكرة المؤقتة (ق/ك)",
+    "rawMessages": "الرسائل الخام"
+  },
+  "hints": {
+    "pressEscAgain": "اضغط <1>Esc</1> مرة أخرى للإيقاف",
+    "autoApproveAll": "الموافقة التلقائية: كل الجلسات",
+    "autoApproveSession": "الموافقة التلقائية: هذه الجلسة",
+    "autoApproveOffHint": "الموافقة التلقائية: معطّلة"
+  }
+}

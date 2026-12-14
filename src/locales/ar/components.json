@@ -1,0 +1,223 @@
+{
+  "commandPalette": {
+    "placeholder": "اكتب أمرًا...",
+    "noCommandsFound": "لم يُعثر على أوامر",
+    "files": "الملفات",
+    "sessions": "الجلسات"
+  },
+  "fileExplorer": {
+    "selectProject": "اختر مشروعًا لتصفّح ملفاته",
+    "explorer": "المستكشف",
+    "searchFiles": "ابحث في الملفات",
+    "clearSearch": "امسح البحث",
+    "noFilesFound": "لم يُعثر على ملفات",
+    "noTextMatches": "لم يُعثر على مطابقات",
+    "fileMatches": "الملفات",
+    "failedToLoadFiles": "تعذّر تحميل الملفات",
+    "failedToLoadFile": "تعذّر تحميل الملف",
+    "textSearchFailed": "فشل البحث",
+    "binaryFile": "ملف ثنائي — المعاينة غير متاحة",
+    "fit": "لائم",
+    "oneToOne": "1:1",
+    "revealInExplorer": "أظهر في مستكشف الملفات",
+    "revealInFinder": "أظهر في Finder",
+    "revealInFileManager": "أظهر في مدير الملفات",
+    "saveFailed": "تعذّر حفظ الملف",
+    "saveConflict": "تغيّر الملف على القرص",
+    "discardUnsaved": "لديك تغييرات غير محفوظة. أتريد التخلي عنها؟",
+    "reload": "أعد التحميل",
+    "overwrite": "استبدل",
+    "mixedLineEndings": "يخلط هذا الملف بين نهايات الأسطر CRLF وLF؛ ويُرفض الحفظ لتجنب فرق يشمل الملف كله",
+    "confirmSaveTitle": "حفظ {{name}}؟",
+    "confirmSaveConflict": "تحذير: تغيّر الملف على القرص. والاستبدال يُلغي الجانب الآخر.",
+    "confirmSaveAction": "حفظ",
+    "confirmDiscardTitle": "التخلي عن التغييرات في {{name}}؟",
+    "discardAction": "تخلَّ",
+    "externalUpdated": "تغيّر الملف على القرص — أُعيد تحميله",
+    "saveVerifyFailed": "فشل التحقق بعد الحفظ: قد تكون الكتابة انقطعت أو استُبدلت. يُرجى المحاولة مرة أخرى.",
+    "unsavedCloseWarning": "بعض الملفات بها تغييرات غير محفوظة؛ والخروج الآن سيفقدها.",
+    "unifyLineEndings": "وحّد نهايات الأسطر واحفظ",
+    "writeOutsideWorkspace": "مرفوض: الهدف خارج مساحة العمل الحالية",
+    "fileMissing": "لم يعد الملف موجودًا (حُذف أو نُقل)؛ ولم تُكتب أي بيانات"
+  },
+  "terminal": {
+    "terminal": "الطرفية",
+    "newTerminal": "طرفية جديدة",
+    "hidePanel": "أخفِ اللوحة",
+    "restoringSessions": "جارٍ استعادة الجلسات...",
+    "noTerminals": "لا طرفيات",
+    "createTerminal": "أنشئ طرفية",
+    "closeTerminal": "أغلق الطرفية",
+    "connectFailed": "فشل الاتصال: {{message}}",
+    "connectForbiddenHint": "رفض الخادم تذكرة اتصال الطرفية. وتتطلب نقطة النهاية هذه ترويسة x-opencode-ticket: 1 وأصل صفحة مسموحًا به ({{origin}}) — الأصل نفسه، أو localhost، أو tauri، أو *.opencode.ai، أو أصل مدرج في خيار --cors للخادم. تحقق من ترويسات الطلب في لوحة الشبكة: إن كانت الترويسة موجودة فعادةً بوابة أو وكيل هو من يزيلها، وإلا فالعميل أو وكيل أعاد كتابة الطلب."
+  },
+  "diffViewer": {
+    "noChanges": "لا تغييرات",
+    "linesUnchanged": "{{count}} سطرًا دون تغيير"
+  },
+  "rightPanel": {
+    "loadingPanel": "جارٍ تحميل اللوحة...",
+    "noActiveSession": "لا جلسة نشطة"
+  },
+  "bottomPanel": {
+    "loadingPanel": "جارٍ تحميل اللوحة..."
+  },
+  "panelContainer": {
+    "files": "الملفات",
+    "changes": "التغييرات",
+    "mcp": "MCP",
+    "skills": "المهارات",
+    "worktrees": "أشجار العمل",
+    "plugins": "الإضافات",
+    "tab": "تبويب",
+    "addTab": "أضف تبويبًا",
+    "renameTerminal": "أعد تسمية الطرفية",
+    "moveToRight": "انقل إلى اللوحة اليمنى",
+    "moveToBottom": "انقل إلى اللوحة السفلية",
+    "mcpServers": "خوادم MCP"
+  },
+  "sessionChanges": {
+    "loadingChanges": "جارٍ تحميل التغييرات...",
+    "failedToLoad": "تعذّر تحميل التغييرات",
+    "mode": "نمط التغيير",
+    "modeHint": "نطاق المراجعة",
+    "noGitChanges": "لا تغييرات غير مُودَعة بعد",
+    "noBranchChanges": "لا تغييرات على الفرع بعد",
+    "noTurnChanges": "لا تغييرات في الدور الحالي",
+    "noGit": "لم يُكتشف مستودع Git",
+    "noGitHint": "هيّئ Git لبدء تتبع تغييرات الجلسة والدور الحالي",
+    "initGit": "هيّئ مستودع Git",
+    "fileCount_one": "{{count}} ملف",
+    "fileCount_other": "{{count}} ملفًا",
+    "fileCountCompact": "{{count}} ملف",
+    "gitScope": "تغييرات Git",
+    "gitScopeHint": "الملفات غير المُودَعة في شجرة العمل",
+    "branchScope": "تغييرات الفرع",
+    "branchScopeHint": "كل التغييرات على هذا الفرع منذ {{branch}}",
+    "turnScope": "تغييرات الدور الأخير",
+    "turnScopeHint": "الملفات المتغيرة في دور المساعد الأخير فقط",
+    "list": "قائمة",
+    "flatList": "قائمة مسطحة",
+    "tree": "شجرة",
+    "treeView": "عرض الشجرة",
+    "unified": "موحّد",
+    "split": "مقسّم",
+    "openInFiles": "افتح في الملفات"
+  },
+  "mcpPanel": {
+    "title": "خوادم MCP",
+    "addServer": "أضف خادمًا",
+    "loadingServers": "جارٍ تحميل الخوادم...",
+    "failedToLoad": "تعذّر تحميل خوادم MCP",
+    "failedToLoadResources": "تعذّر تحميل موارد MCP",
+    "noServers": "لا خوادم MCP معدّة",
+    "addMcpServer": "أضف خادم MCP",
+    "local": "محلي",
+    "remote": "بعيد",
+    "serverName": "اسم الخادم",
+    "commandPlaceholder": "أمر (مثل npx -y @modelcontextprotocol/server-github)",
+    "urlPlaceholder": "عنوان الخادم (مثل https://mcp.example.com)",
+    "nameRequired": "اسم الخادم مطلوب",
+    "commandRequired": "الأمر مطلوب",
+    "urlRequired": "العنوان مطلوب",
+    "failedToAdd": "تعذّرت إضافة الخادم",
+    "connected": "موصول",
+    "disabled": "معطّل",
+    "needsAuth": "يحتاج مصادقة",
+    "authInteractiveForm": "يحتاج {{name}} إلى تفويض تفاعلي، وهو ما لا يدعمه هذا النموذج بعد",
+    "resources": "الموارد",
+    "resourceCount_one": "{{count}} مورد",
+    "resourceCount_other": "{{count}} موردًا",
+    "disconnect": "افصل",
+    "connect": "اتصل",
+    "authenticate": "صادِق"
+  },
+  "skillPanel": {
+    "title": "المهارات",
+    "filterPlaceholder": "صفِّ المهارات...",
+    "loadingSkills": "جارٍ تحميل المهارات...",
+    "failedToLoad": "تعذّر تحميل المهارات",
+    "noSkills": "لم يُعثر على مهارات"
+  },
+  "pluginsPanel": {
+    "title": "الإضافات",
+    "empty": "لا إضافات",
+    "failedToLoad": "تعذّر تحميل الإضافات",
+    "failedToUpdate": "تعذّر تحديث الإضافة",
+    "failed": "فشل",
+    "update": "حدّث",
+    "outdatedTitle": "يتوفر إصدار جديد",
+    "source": {
+      "package": "حزمة npm",
+      "local": "محلية",
+      "sdk": "SDK"
+    }
+  },
+  "worktreePanel": {
+    "selectProject": "اختر مشروعًا لإدارة أشجار العمل",
+    "git": "Git",
+    "worktrees": "أشجار العمل",
+    "createWorktree": "أنشئ شجرة عمل",
+    "loadingWorktrees": "جارٍ تحميل أشجار العمل...",
+    "failedToLoad": "تعذّر تحميل أشجار العمل",
+    "failedWithMessage": "فشلت شجرة العمل: {{message}}",
+    "failedToCreate": "تعذّر إنشاء شجرة العمل",
+    "failedToRemove": "تعذّرت إزالة شجرة العمل",
+    "failedToReset": "تعذّرت إعادة ضبط شجرة العمل",
+    "noWorktrees": "لم يُعثر على أشجار عمل",
+    "removeWorktree": "أزل شجرة العمل",
+    "removeWorktreeConfirm": "إزالة شجرة العمل \"{{name}}\"؟ سيُحذف مجلد شجرة العمل.",
+    "resetWorktree": "حدّث شجرة العمل",
+    "resetWorktreeConfirm": "إعادة فحص شجرة العمل \"{{name}}\"؟ هذا لا يتخلى عن أي تغييرات غير مُودَعة.",
+    "newWorktree": "شجرة عمل جديدة",
+    "worktreeNamePlaceholder": "اسم شجرة العمل (مثل feature-xyz)",
+    "baseBranch": "الفرع الأساسي (اختياري)",
+    "baseBranchPlaceholder": "الفرع الافتراضي",
+    "openSessionAfter": "افتح جلسة بعد الإنشاء",
+    "openSession": "افتح جلسة في شجرة العمل هذه",
+    "resetWorktreeAction": "حدّث شجرة العمل",
+    "removeWorktreeAction": "أزل شجرة العمل"
+  },
+  "toast": {
+    "clearAll": "امسح الكل"
+  },
+  "fullscreenViewer": {
+    "lines": "أسطر"
+  },
+  "desktopTitlebar": {
+    "goBack": "رجوع",
+    "goForward": "تقدّم",
+    "openProject": "افتح مشروعًا",
+    "openSettings": "افتح الإعدادات",
+    "settingsUpdate": "تحديث متاح — افتح الإعدادات",
+    "newWindow": "نافذة جديدة",
+    "minimize": "صغّر",
+    "maximize": "كبّر",
+    "restore": "استعد",
+    "close": "إغلاق"
+  },
+  "multiFileDiff": {
+    "sessionChanges": "تغييرات الجلسة",
+    "fileCount_one": "{{count}} ملف",
+    "fileCount_other": "{{count}} ملفًا",
+    "failedToLoad": "تعذّر تحميل التغييرات",
+    "noChangesFound": "لم تُعثر على تغييرات",
+    "selectFile": "اختر ملفًا لعرض تغييراته"
+  },
+  "closeService": {
+    "title": "أغلق OpenCode",
+    "description": "بدأ هذا التطبيق خدمة opencode. أتريد إيقافها أيضًا؟",
+    "closeAndStop": "أغلق وأوقف الخدمة",
+    "closeKeepRunning": "أغلق وأبقِ الخدمة تعمل"
+  },
+  "contentBlock": {
+    "fullscreen": "ملء الشاشة",
+    "exitCode": "الخروج {{code}}",
+    "truncated": "… {{lines}} سطرًا / {{size}} مخفية. افتح ملء الشاشة لرؤية المخرجات كاملة.",
+    "truncatedBytes": "… {{size}} مخفية. افتح ملء الشاشة لرؤية المخرجات كاملة.",
+    "diffFallback": "الفرق كبير جدًا — يُعرض جانب واحد من الملف فقط."
+  },
+  "diffView": {
+    "fullscreenView": "ملء الشاشة"
+  }
+}
