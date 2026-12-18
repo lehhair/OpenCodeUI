@@ -8,7 +8,7 @@
   "fileExplorer": {
     "selectProject": "Select a project to browse files",
     "explorer": "Explorer",
-    "searchFiles": "Search files",
+    "searchFiles": "Filter files...",
     "clearSearch": "Clear search",
     "noFilesFound": "No files found",
     "noTextMatches": "No matches found",

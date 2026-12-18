@@ -381,7 +381,10 @@ export const FileExplorer = memo(function FileExplorer({
         }
       >
         {/* Tree Header */}
-        <div className="relative flex h-10 items-center gap-2 px-3 shrink-0">
+        <div className="relative flex h-10 items-center gap-1.5 px-2 shrink-0">
+          <span className="inline-flex h-6 items-center text-[length:var(--fs-xs)] font-medium text-text-100 shrink-0">
+            {t('fileExplorer.explorer')}
+          </span>
           <div className="relative group min-w-0 flex-1">
             <SearchIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-400 w-3.5 h-3.5 group-focus-within:text-accent-main-100 transition-colors" />
             <input
@@ -411,7 +414,7 @@ export const FileExplorer = memo(function FileExplorer({
             onClick={handleRefresh}
             disabled={isLoading}
             aria-label={t('common:refresh')}
-            className="inline-flex h-6 w-6 items-center justify-center text-text-400 hover:text-text-100 hover:bg-bg-200/50 rounded-md transition-colors disabled:opacity-50"
+            className="inline-flex h-6 w-6 items-center justify-center text-text-400 hover:text-text-100 hover:bg-bg-200/50 rounded-md transition-colors disabled:opacity-50 shrink-0"
             title={t('common:refresh')}
           >
             <RetryIcon size={12} className={isLoading ? 'animate-spin' : ''} />
@@ -605,7 +608,8 @@ const FileSearchResults = memo(function FileSearchResults({
             onPointerDown={e => handlePointerDragStart(e, path)}
             onClick={() => onSelectFile(path)}
             onContextMenu={event => onContextMenuFile?.(event, path)}
-            className="w-full px-2 py-1.5 text-left hover:bg-bg-200/50 transition-colors"
+            title={path}
+            className="w-full px-3 py-0.5 text-left hover:bg-bg-200/50 transition-colors"
           >
             <div className="flex items-center gap-1.5 min-w-0">
               <img
@@ -622,8 +626,8 @@ const FileSearchResults = memo(function FileSearchResults({
                 }}
               />
               <span className="truncate text-[length:var(--fs-sm)] text-text-200">{name}</span>
+              <span className="ml-auto max-w-[50%] truncate pl-2 text-[length:var(--fs-xxs)] text-text-400">{path}</span>
             </div>
-            <div className="mt-0.5 truncate pl-[22px] text-[length:var(--fs-xxs)] text-text-500">{path}</div>
           </button>
         )
       })}

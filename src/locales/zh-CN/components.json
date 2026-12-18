@@ -8,7 +8,7 @@
   "fileExplorer": {
     "selectProject": "选择项目以浏览文件",
     "explorer": "文件浏览器",
-    "searchFiles": "搜索文件内容",
+    "searchFiles": "筛选文件...",
     "clearSearch": "清除搜索",
     "noFilesFound": "未找到文件",
     "noTextMatches": "未找到匹配内容",
