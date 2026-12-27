@@ -20,13 +20,8 @@ import {
   ChevronDownIcon,
   FileIcon,
 } from './Icons'
-import {
-  getMcpStatus,
-  getMcpResources,
-  connectMcpServer,
-  disconnectMcpServer,
-  addMcpServer,
-} from '../api/mcp'
+import { getMcpStatus, getMcpResources, connectMcpServer, disconnectMcpServer, addMcpServer } from '../api/mcp'
+import { buildClaudeMemMcpPreset, type ClaudeMemPresetMode } from '../api/claudeMem'
 import { getIntegration, connectIntegrationOauth } from '../api/integration'
 import { subscribeToEvents } from '../api/events'
 import { openExternalUrl } from '../utils/externalUrl'
@@ -76,9 +71,7 @@ export const McpPanel = memo(function McpPanel({ isResizing: _isResizing }: McpP
       try {
         const resourceResponse = await getMcpResources(currentDirectory)
         // v2 的 catalog 按 server 归组，展开成资源数组后统一分组
-        resourcesByClient = groupResourcesByClient(
-          Object.values(resourceResponse).flatMap(group => group.resources),
-        )
+        resourcesByClient = groupResourcesByClient(Object.values(resourceResponse).flatMap(group => group.resources))
         setResourceError(null)
       } catch (err) {
         apiErrorHandler('load MCP resources', err)
@@ -177,7 +170,7 @@ export const McpPanel = memo(function McpPanel({ isResizing: _isResizing }: McpP
           await connectMcpServer(name, currentDirectory)
         } else {
           const integration = await getIntegration(integrationID, currentDirectory)
-          const method = integration?.methods.find(item => item.type === 'oauth' && !(item.form?.length))
+          const method = integration?.methods.find(item => item.type === 'oauth' && !item.form?.length)
           if (!method || method.type !== 'oauth') {
             throw new Error(t('mcpPanel.authInteractiveForm', { name }))
           }
@@ -224,7 +217,11 @@ export const McpPanel = memo(function McpPanel({ isResizing: _isResizing }: McpP
       <div className="relative flex h-10 items-center justify-between px-3">
         <div className="flex h-6 min-w-0 items-center gap-1.5 text-text-100 text-[length:var(--fs-xs)] font-medium">
           <span>{t('mcpPanel.title')}</span>
-          {!loading && <span className="inline-flex h-4 items-center text-[length:var(--fs-xs)] leading-none text-text-400">({servers.length})</span>}
+          {!loading && (
+            <span className="inline-flex h-4 items-center text-[length:var(--fs-xs)] leading-none text-text-400">
+              ({servers.length})
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -354,7 +351,24 @@ const AddServerForm = memo(function AddServerForm({ onSubmit, onCancel, isLoadin
   const [name, setName] = useState('')
   const [command, setCommand] = useState('')
   const [url, setUrl] = useState('')
+  const [selectedPreset, setSelectedPreset] = useState<ClaudeMemPresetMode | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const applyClaudeMemPreset = (mode: ClaudeMemPresetMode) => {
+    const preset = buildClaudeMemMcpPreset(mode)
+    setError(null)
+    setSelectedPreset(mode)
+    setName(preset.name)
+    if (preset.mode === 'local') {
+      setServerType('local')
+      setCommand(preset.commandLine ?? '')
+      setUrl('')
+    } else {
+      setServerType('remote')
+      setUrl(preset.url ?? '')
+      setCommand('')
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -405,11 +419,49 @@ const AddServerForm = memo(function AddServerForm({ onSubmit, onCancel, isLoadin
         </button>
       </div>
 
+      {/* Quick Presets */}
+      <div className="mb-3">
+        <div className="mb-1 text-[length:var(--fs-xs)] text-text-400">{t('mcpPanel.quickPresets')}</div>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => applyClaudeMemPreset('local')}
+            className={`px-2 py-1 text-[length:var(--fs-xs)] rounded-md transition-colors border ${
+              selectedPreset === 'local'
+                ? 'bg-accent-main-100/20 text-accent-main-100 border-accent-main-100/50'
+                : 'bg-bg-200/50 text-text-300 border-transparent hover:bg-bg-200'
+            }`}
+          >
+            {t('mcpPanel.claudeMemLocalPreset')}
+          </button>
+          <button
+            type="button"
+            onClick={() => applyClaudeMemPreset('hosted')}
+            className={`px-2 py-1 text-[length:var(--fs-xs)] rounded-md transition-colors border ${
+              selectedPreset === 'hosted'
+                ? 'bg-accent-main-100/20 text-accent-main-100 border-accent-main-100/50'
+                : 'bg-bg-200/50 text-text-300 border-transparent hover:bg-bg-200'
+            }`}
+          >
+            {t('mcpPanel.claudeMemHostedPreset')}
+          </button>
+        </div>
+        {selectedPreset === 'local' && (
+          <p className="mt-1.5 text-[length:var(--fs-xs)] text-text-400">{t('mcpPanel.claudeMemLocalHint')}</p>
+        )}
+        {selectedPreset === 'hosted' && (
+          <p className="mt-1.5 text-[length:var(--fs-xs)] text-text-400">{t('mcpPanel.claudeMemHostedHint')}</p>
+        )}
+      </div>
+
       {/* Server Type Toggle */}
       <div className="flex gap-2 mb-3">
         <button
           type="button"
-          onClick={() => setServerType('local')}
+          onClick={() => {
+            setSelectedPreset(null)
+            setServerType('local')
+          }}
           className={`flex-1 px-3 py-1.5 text-[length:var(--fs-sm)] rounded-md transition-colors ${
             serverType === 'local'
               ? 'bg-accent-main-100/20 text-accent-main-100 border border-accent-main-100/50'
@@ -420,7 +472,10 @@ const AddServerForm = memo(function AddServerForm({ onSubmit, onCancel, isLoadin
         </button>
         <button
           type="button"
-          onClick={() => setServerType('remote')}
+          onClick={() => {
+            setSelectedPreset(null)
+            setServerType('remote')
+          }}
           className={`flex-1 px-3 py-1.5 text-[length:var(--fs-sm)] rounded-md transition-colors ${
             serverType === 'remote'
               ? 'bg-accent-main-100/20 text-accent-main-100 border border-accent-main-100/50'
@@ -677,7 +732,9 @@ const ServerItem = memo(function ServerItem({ server, isLoading, onConnect, onDi
                     {resource.description}
                   </div>
                 )}
-                <div className="mt-0.5 truncate font-mono text-[length:var(--fs-xxs)] text-text-500">{resource.uri}</div>
+                <div className="mt-0.5 truncate font-mono text-[length:var(--fs-xxs)] text-text-500">
+                  {resource.uri}
+                </div>
               </div>
             ))}
           </div>

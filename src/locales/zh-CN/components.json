@@ -128,7 +128,12 @@
     "resourceCount_other": "{{count}} 个资源",
     "disconnect": "断开连接",
     "connect": "连接",
-    "authenticate": "认证"
+    "authenticate": "认证",
+    "quickPresets": "快速预设",
+    "claudeMemLocalPreset": "Claude-Mem（本地）",
+    "claudeMemHostedPreset": "Claude-Mem（云端）",
+    "claudeMemLocalHint": "固定 stdio MCP（npx -y claude-mem@17.18.1 mcp）。需 Node ≥20.19 / ≥22.12 + Bun ≥1.2.16（首次执行 npx claude-mem install）；本地 SQLite/FTS5 读取无需 API Key。",
+    "claudeMemHostedHint": "固定托管 Streamable-HTTP MCP（https://cmem.ai/api/mcp），支持 OAuth 2.1 PKCE（cmem.ai/oauth/register）。添加后点击认证即可授权。"
   },
   "skillPanel": {
     "title": "Skills",

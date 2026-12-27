@@ -15,7 +15,33 @@
 
 import { getSDKClient } from './sdk'
 import { locationParam } from './location'
+import { buildClaudeMemMcpPreset, type ClaudeMemPresetMode } from './claudeMem'
 import type { MCPResourceMap, MCPStatus, MCPServer, McpServerConfig } from '../types/api/mcp'
+
+export {
+  CLAUDE_MEM_DEFAULT_MAX_METADATA_CHARS,
+  CLAUDE_MEM_DEFAULT_MAX_SCAN_CHARS,
+  CLAUDE_MEM_DEFAULT_MAX_SCAN_OPS,
+  CLAUDE_MEM_DEFAULT_MAX_SCAN_PASSES,
+  CLAUDE_MEM_HOMEPAGE_URL,
+  CLAUDE_MEM_HOSTED_MCP_URL,
+  CLAUDE_MEM_LOCAL_STDIO_COMMAND,
+  CLAUDE_MEM_MCP_PRESETS,
+  CLAUDE_MEM_OAUTH_REGISTER_URL,
+  buildClaudeMemMcpPreset,
+  buildClaudeMemOpenCodeConfigSnippet,
+  deriveClaudeMemProject,
+  prepareClaudeMemSessionNote,
+  redactClaudeMemSecrets,
+  scrubPrivateTags,
+  validateClaudeMemProject,
+  type ClaudeMemMcpPreset,
+  type ClaudeMemPresetMode,
+  type ClaudeMemScrubOptions,
+  type ClaudeMemScrubResult,
+  type ClaudeMemSessionNoteInput,
+  type ClaudeMemSessionNoteResult,
+} from './claudeMem'
 
 /**
  * 获取所有 MCP 服务器状态。
@@ -112,4 +138,18 @@ export async function connectMcpServer(name: string, directory?: string, serverI
 export async function disconnectMcpServer(name: string, directory?: string, serverId?: string): Promise<void> {
   const sdk = getSDKClient(serverId)
   await sdk.mcp.disconnect({ server: name, location: locationParam(directory, serverId) })
+}
+
+/**
+ * 显式按预设添加 Claude-Mem MCP 服务器（仅在用户主动操作时调用）。
+ */
+export async function installClaudeMemMcpPreset(
+  mode: ClaudeMemPresetMode,
+  options: { name?: string; project?: string; directory?: string; serverId?: string } = {},
+): Promise<void> {
+  const preset = buildClaudeMemMcpPreset(mode, {
+    name: options.name,
+    project: options.project,
+  })
+  await addMcpServer(preset.name, preset.config, options.directory, options.serverId)
 }
