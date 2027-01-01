@@ -452,9 +452,92 @@ function parseCustomCSSSnippets(raw: string | null): CustomCSSSnippet[] {
   }
 }
 
+/**
+ * 从 localStorage 读出的原始主题设置（只做读取/解码，不做默认值判断）。
+ *
+ * 默认值、类型校验与迁移统一交给 normalizeThemeBackup：构造器与「导入备份」
+ * 因此共享同一条规范化路径，新增字段不会再出现一份有、另一份漏的情况。
+ */
+function readStoredThemeBackup(): Record<string, unknown> {
+  const read = (key: string) => localStorage.getItem(key)
+  const readBoolean = (key: string): boolean | undefined => {
+    const raw = read(key)
+    return raw === null ? undefined : raw === 'true'
+  }
+  const readNumber = (key: string): number | undefined => {
+    const raw = read(key)
+    return raw === null ? undefined : Number(raw)
+  }
+  const readJSON = (key: string): unknown => {
+    const raw = read(key)
+    if (!raw) return undefined
+    try {
+      return JSON.parse(raw)
+    } catch {
+      return undefined
+    }
+  }
+
+  return {
+    presetId: read(STORAGE_KEY_PRESET) ?? undefined,
+    colorMode: read(STORAGE_KEY_COLOR_MODE) ?? undefined,
+    customCSS: read(STORAGE_KEY_CUSTOM_CSS) ?? undefined,
+    customCSSSnippets: readJSON(STORAGE_KEY_CUSTOM_CSS_SNIPPETS),
+    activeCustomCSSSnippetId: read(STORAGE_KEY_ACTIVE_CUSTOM_CSS_SNIPPET_ID) ?? undefined,
+    collapseUserMessages: readBoolean(STORAGE_KEY_COLLAPSE_USER_MESSAGES),
+    renderUserMarkdown: readBoolean(STORAGE_KEY_RENDER_USER_MARKDOWN),
+    renderHtmlContent: readBoolean(STORAGE_KEY_RENDER_HTML_CONTENT),
+    streamPacingEnabled: readBoolean(STORAGE_KEY_STREAM_PACING_ENABLED),
+    streamFadeEnabled: readBoolean(STORAGE_KEY_STREAM_FADE_ENABLED),
+    markdownCodeFoldEnabled: readBoolean(STORAGE_KEY_MARKDOWN_CODE_FOLD_ENABLED),
+    stepFinishDisplay: readJSON(STORAGE_KEY_STEP_FINISH_DISPLAY),
+    completedAtFormat: read(STORAGE_KEY_COMPLETED_AT_FORMAT) ?? undefined,
+    reasoningDisplayMode: read(STORAGE_KEY_REASONING_DISPLAY_MODE) ?? undefined,
+    wideMode: readBoolean(STORAGE_KEY_WIDE_MODE),
+    chatContentWidth: readNumber(STORAGE_KEY_CHAT_CONTENT_WIDTH),
+    chatInputWidth: readNumber(STORAGE_KEY_CHAT_INPUT_WIDTH),
+    diffStyle: read(STORAGE_KEY_DIFF_STYLE) ?? undefined,
+    descriptiveToolSteps: readBoolean(STORAGE_KEY_DESCRIPTIVE_TOOL_STEPS),
+    inlineToolRequests: readBoolean(STORAGE_KEY_INLINE_TOOL_REQUESTS),
+    codeWordWrap: readBoolean(STORAGE_KEY_CODE_WORD_WRAP),
+    uiFontScale: readNumber(STORAGE_KEY_FONT_SCALE),
+    codeFontScale: readNumber(STORAGE_KEY_CODE_FONT_SCALE),
+    toolCardStyle: read(STORAGE_KEY_TOOL_CARD_STYLE) ?? undefined,
+    immersiveMode: readBoolean(STORAGE_KEY_IMMERSIVE_MODE),
+    compactInlinePermission: readBoolean(STORAGE_KEY_COMPACT_INLINE_PERMISSION),
+    compactionAutoCollapse: readBoolean(STORAGE_KEY_COMPACTION_AUTO_COLLAPSE),
+    queueAutoCollapse: readBoolean(STORAGE_KEY_QUEUE_AUTO_COLLAPSE),
+    glassEffect: readBoolean(STORAGE_KEY_GLASS_EFFECT),
+    appearanceStyle: read(STORAGE_KEY_APPEARANCE_STYLE) ?? undefined,
+    glassAlpha: readNumber(STORAGE_KEY_GLASS_ALPHA),
+    wallpaperEnabled: readBoolean(STORAGE_KEY_WALLPAPER_ENABLED),
+    wallpaperFit: read(STORAGE_KEY_WALLPAPER_FIT) ?? undefined,
+    wallpaperInChat: readBoolean(STORAGE_KEY_WALLPAPER_IN_CHAT),
+    wallpaperFileName: read(STORAGE_KEY_WALLPAPER_FILE_NAME) || undefined,
+    desktopBackdrop: read(STORAGE_KEY_DESKTOP_BACKDROP) ?? undefined,
+    backdropBlur: readNumber(STORAGE_KEY_BACKDROP_BLUR),
+    backdropInterval: readNumber(STORAGE_KEY_BACKDROP_INTERVAL),
+    queueFollowupMessages: readBoolean(STORAGE_KEY_QUEUE_FOLLOWUP_MESSAGES),
+    queueDeliveryChipVisible: readBoolean(STORAGE_KEY_QUEUE_DELIVERY_CHIP_VISIBLE),
+    manualTerminalTitles: readBoolean(STORAGE_KEY_MANUAL_TERMINAL_TITLES),
+    externalFileDropMode: read(STORAGE_KEY_EXTERNAL_FILE_DROP_MODE) ?? undefined,
+    outlineCurrentHighlight: readBoolean(STORAGE_KEY_OUTLINE_CURRENT_HIGHLIGHT),
+    actionsOnLatestAssistantOnly: readBoolean(STORAGE_KEY_ACTIONS_ON_LATEST_ASSISTANT_ONLY),
+    desktopCollapsedInputDock: readBoolean(STORAGE_KEY_DESKTOP_COLLAPSED_INPUT_DOCK),
+    processCollapseEnabled: readBoolean(STORAGE_KEY_PROCESS_COLLAPSE_ENABLED),
+    showTimelineNotices: readBoolean(STORAGE_KEY_SHOW_TIMELINE_NOTICES),
+    showTurnDiff: readBoolean(STORAGE_KEY_SHOW_TURN_DIFF),
+    showQueuedCompaction: readBoolean(STORAGE_KEY_SHOW_QUEUED_COMPACTION),
+    composerSelectorStyle: read(STORAGE_KEY_COMPOSER_SELECTOR_STYLE) ?? undefined,
+    codeBlockThemeLight: read(STORAGE_KEY_CODE_BLOCK_THEME_LIGHT) ?? undefined,
+    codeBlockThemeDark: read(STORAGE_KEY_CODE_BLOCK_THEME_DARK) ?? undefined,
+  }
+}
+
 // ============================================
 // Store Implementation
 // ============================================
+
 
 class ThemeStore {
   private state: ThemeState
@@ -470,248 +553,12 @@ class ThemeStore {
     // 自定义主题（OpenCode 官方主题 JSON 导入）先于 preset 校验注册——
     // 否则上次的自定义 presetId 会被归一成默认值
     loadCustomThemes()
-    const savedPreset = localStorage.getItem(STORAGE_KEY_PRESET) || DEFAULT_THEME_ID
-    const normalizedPreset = getThemePreset(savedPreset) ? savedPreset : DEFAULT_THEME_ID
-    const savedMode = (localStorage.getItem(STORAGE_KEY_COLOR_MODE) as ColorMode) || 'system'
-    const savedCSS = localStorage.getItem(STORAGE_KEY_CUSTOM_CSS) || ''
-    const customCSSSnippets = parseCustomCSSSnippets(localStorage.getItem(STORAGE_KEY_CUSTOM_CSS_SNIPPETS))
-    const savedActiveCustomCSSSnippetId = localStorage.getItem(STORAGE_KEY_ACTIVE_CUSTOM_CSS_SNIPPET_ID)
-    const activeCustomCSSSnippetId = customCSSSnippets.some(item => item.id === savedActiveCustomCSSSnippetId)
-      ? savedActiveCustomCSSSnippetId
-      : null
-    const savedCollapse = localStorage.getItem(STORAGE_KEY_COLLAPSE_USER_MESSAGES)
-    const collapseUserMessages = savedCollapse === null ? true : savedCollapse === 'true'
-    const savedRenderUserMarkdown = localStorage.getItem(STORAGE_KEY_RENDER_USER_MARKDOWN)
-    const renderUserMarkdown =
-      savedRenderUserMarkdown === null ? DEFAULT_RENDER_USER_MARKDOWN : savedRenderUserMarkdown === 'true'
-
-    const savedRenderHtmlContent = localStorage.getItem(STORAGE_KEY_RENDER_HTML_CONTENT)
-    const renderHtmlContent =
-      savedRenderHtmlContent === null ? DEFAULT_RENDER_HTML_CONTENT : savedRenderHtmlContent === 'true'
-    const savedStreamPacing = localStorage.getItem(STORAGE_KEY_STREAM_PACING_ENABLED)
-    const streamPacingEnabled =
-      savedStreamPacing === null ? DEFAULT_STREAM_PACING_ENABLED : savedStreamPacing === 'true'
-    const savedStreamFade = localStorage.getItem(STORAGE_KEY_STREAM_FADE_ENABLED)
-    const streamFadeEnabled = savedStreamFade === null ? DEFAULT_STREAM_FADE_ENABLED : savedStreamFade === 'true'
-    const savedMarkdownCodeFold = localStorage.getItem(STORAGE_KEY_MARKDOWN_CODE_FOLD_ENABLED)
-    const markdownCodeFoldEnabled =
-      savedMarkdownCodeFold === null ? DEFAULT_MARKDOWN_CODE_FOLD_ENABLED : savedMarkdownCodeFold === 'true'
-    const savedReasoningDisplay = localStorage.getItem(STORAGE_KEY_REASONING_DISPLAY_MODE)
-    const reasoningDisplayMode: ReasoningDisplayMode =
-      savedReasoningDisplay === 'italic' || savedReasoningDisplay === 'markdown'
-        ? savedReasoningDisplay
-        : DEFAULT_REASONING_DISPLAY_MODE
-
-    let stepFinishDisplay = DEFAULT_STEP_FINISH_DISPLAY
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_STEP_FINISH_DISPLAY)
-      if (saved) stepFinishDisplay = { ...DEFAULT_STEP_FINISH_DISPLAY, ...JSON.parse(saved) }
-    } catch {
-      /* ignore */
-    }
-
-    const savedCompletedAtFormat = localStorage.getItem(STORAGE_KEY_COMPLETED_AT_FORMAT)
-    const completedAtFormat: CompletedAtFormat =
-      savedCompletedAtFormat === 'dateTime' ? 'dateTime' : DEFAULT_COMPLETED_AT_FORMAT
-
-    const savedWideMode = localStorage.getItem(STORAGE_KEY_WIDE_MODE) === 'true'
-    const rawChatContentWidth = Number(localStorage.getItem(STORAGE_KEY_CHAT_CONTENT_WIDTH))
-    const savedChatContentWidth =
-      Number.isFinite(rawChatContentWidth) && rawChatContentWidth > 0 ? rawChatContentWidth : null
-    const rawChatInputWidth = Number(localStorage.getItem(STORAGE_KEY_CHAT_INPUT_WIDTH))
-    const savedChatInputWidth =
-      Number.isFinite(rawChatInputWidth) && rawChatInputWidth > 0 ? rawChatInputWidth : null
-    const savedDiffStyle = localStorage.getItem(STORAGE_KEY_DIFF_STYLE) as DiffStyle | null
-    const diffStyle: DiffStyle = savedDiffStyle === 'changeBars' ? 'changeBars' : DEFAULT_DIFF_STYLE
-
-    const savedDescriptiveToolSteps = localStorage.getItem(STORAGE_KEY_DESCRIPTIVE_TOOL_STEPS)
-    const descriptiveToolSteps =
-      savedDescriptiveToolSteps === null ? DEFAULT_DESCRIPTIVE_TOOL_STEPS : savedDescriptiveToolSteps === 'true'
-
-    const savedInlineToolRequests = localStorage.getItem(STORAGE_KEY_INLINE_TOOL_REQUESTS)
-    const inlineToolRequests =
-      savedInlineToolRequests === null ? DEFAULT_INLINE_TOOL_REQUESTS : savedInlineToolRequests === 'true'
-
-    const savedCodeWordWrap = localStorage.getItem(STORAGE_KEY_CODE_WORD_WRAP)
-    const codeWordWrap = savedCodeWordWrap === 'true' ? true : DEFAULT_CODE_WORD_WRAP
-
-    const savedFontScale = localStorage.getItem(STORAGE_KEY_FONT_SCALE)
-    const uiFontScale = savedFontScale !== null ? clampFontScale(Number(savedFontScale)) : DEFAULT_UI_FONT_SCALE
-
-    const savedCodeFontScale = localStorage.getItem(STORAGE_KEY_CODE_FONT_SCALE)
-    const codeFontScale =
-      savedCodeFontScale !== null ? clampFontScale(Number(savedCodeFontScale)) : DEFAULT_CODE_FONT_SCALE
-
-    const savedToolCardStyle = localStorage.getItem(STORAGE_KEY_TOOL_CARD_STYLE) as ToolCardStyle | null
-    const toolCardStyle: ToolCardStyle =
-      savedToolCardStyle === 'classic' || savedToolCardStyle === 'compact'
-        ? savedToolCardStyle
-        : DEFAULT_TOOL_CARD_STYLE
-
-    const savedImmersiveMode = localStorage.getItem(STORAGE_KEY_IMMERSIVE_MODE)
-    const immersiveMode = savedImmersiveMode === null ? DEFAULT_IMMERSIVE_MODE : savedImmersiveMode === 'true'
-
-    const savedCompactInlinePermission = localStorage.getItem(STORAGE_KEY_COMPACT_INLINE_PERMISSION)
-    const compactInlinePermission =
-      savedCompactInlinePermission === null
-        ? DEFAULT_COMPACT_INLINE_PERMISSION
-        : savedCompactInlinePermission === 'true'
-
-    const savedCompactionAutoCollapse = localStorage.getItem(STORAGE_KEY_COMPACTION_AUTO_COLLAPSE)
-    const compactionAutoCollapse =
-      savedCompactionAutoCollapse === null ? DEFAULT_COMPACTION_AUTO_COLLAPSE : savedCompactionAutoCollapse === 'true'
-
-    const savedQueueAutoCollapse = localStorage.getItem(STORAGE_KEY_QUEUE_AUTO_COLLAPSE)
-    const queueAutoCollapse =
-      savedQueueAutoCollapse === null ? DEFAULT_QUEUE_AUTO_COLLAPSE : savedQueueAutoCollapse === 'true'
-
-    const savedGlassEffect = localStorage.getItem(STORAGE_KEY_GLASS_EFFECT)
-    const glassEffect = savedGlassEffect === null ? DEFAULT_GLASS_EFFECT : savedGlassEffect === 'true'
-
-    const appearanceStyle: AppearanceStyle =
-      localStorage.getItem(STORAGE_KEY_APPEARANCE_STYLE) === 'glass' ? 'glass' : DEFAULT_APPEARANCE_STYLE
-    const savedGlassAlpha = localStorage.getItem(STORAGE_KEY_GLASS_ALPHA)
-    const glassAlpha =
-      savedGlassAlpha !== null && Number(savedGlassAlpha) !== LEGACY_GLASS_ALPHA
-        ? clampGlassAlpha(Number(savedGlassAlpha))
-        : DEFAULT_GLASS_ALPHA
-    const wallpaperEnabled = localStorage.getItem(STORAGE_KEY_WALLPAPER_ENABLED) === 'true'
-    const wallpaperFit: WallpaperFit =
-      localStorage.getItem(STORAGE_KEY_WALLPAPER_FIT) === 'contain' ? 'contain' : DEFAULT_WALLPAPER_FIT
-    const wallpaperInChat = localStorage.getItem(STORAGE_KEY_WALLPAPER_IN_CHAT) === 'true'
-    const desktopBackdrop: DesktopBackdrop =
-      localStorage.getItem(STORAGE_KEY_DESKTOP_BACKDROP) === 'live' ? 'live' : DEFAULT_DESKTOP_BACKDROP
-    const savedInterval = Number(localStorage.getItem(STORAGE_KEY_BACKDROP_INTERVAL))
-    const backdropInterval =
-      Number.isFinite(savedInterval) && savedInterval > 0
-        ? Math.min(BACKDROP_INTERVAL_MAX, Math.max(BACKDROP_INTERVAL_MIN, Math.round(savedInterval)))
-        : DEFAULT_BACKDROP_INTERVAL
-    const savedBackdropBlur = Number(localStorage.getItem(STORAGE_KEY_BACKDROP_BLUR))
-    const backdropBlur =
-      Number.isFinite(savedBackdropBlur) && savedBackdropBlur > 0 ? savedBackdropBlur : DEFAULT_BACKDROP_BLUR
-    const wallpaperFileName = localStorage.getItem(STORAGE_KEY_WALLPAPER_FILE_NAME)
-
-    const savedQueueFollowupMessages = localStorage.getItem(STORAGE_KEY_QUEUE_FOLLOWUP_MESSAGES)
-    const queueFollowupMessages =
-      savedQueueFollowupMessages === null ? DEFAULT_QUEUE_FOLLOWUP_MESSAGES : savedQueueFollowupMessages === 'true'
-
-    const savedQueueDeliveryChipVisible = localStorage.getItem(STORAGE_KEY_QUEUE_DELIVERY_CHIP_VISIBLE)
-    const queueDeliveryChipVisible =
-      savedQueueDeliveryChipVisible === null
-        ? DEFAULT_QUEUE_DELIVERY_CHIP_VISIBLE
-        : savedQueueDeliveryChipVisible === 'true'
-
-    const savedManualTerminalTitles = localStorage.getItem(STORAGE_KEY_MANUAL_TERMINAL_TITLES)
-    const manualTerminalTitles =
-      savedManualTerminalTitles === null ? DEFAULT_MANUAL_TERMINAL_TITLES : savedManualTerminalTitles === 'true'
-
-    const savedExternalFileDropMode = localStorage.getItem(STORAGE_KEY_EXTERNAL_FILE_DROP_MODE)
-    const externalFileDropMode: ExternalFileDropMode =
-      savedExternalFileDropMode === 'mention' ? 'mention' : DEFAULT_EXTERNAL_FILE_DROP_MODE
-
-    const savedOutlineCurrentHighlight = localStorage.getItem(STORAGE_KEY_OUTLINE_CURRENT_HIGHLIGHT)
-    const outlineCurrentHighlight =
-      savedOutlineCurrentHighlight === null
-        ? DEFAULT_OUTLINE_CURRENT_HIGHLIGHT
-        : savedOutlineCurrentHighlight === 'true'
-
-    const savedActionsOnLatestAssistantOnly = localStorage.getItem(STORAGE_KEY_ACTIONS_ON_LATEST_ASSISTANT_ONLY)
-    const actionsOnLatestAssistantOnly =
-      savedActionsOnLatestAssistantOnly === null
-        ? DEFAULT_ACTIONS_ON_LATEST_ASSISTANT_ONLY
-        : savedActionsOnLatestAssistantOnly === 'true'
-
-    const savedDesktopCollapsedInputDock = localStorage.getItem(STORAGE_KEY_DESKTOP_COLLAPSED_INPUT_DOCK)
-    const desktopCollapsedInputDock =
-      savedDesktopCollapsedInputDock === null
-        ? DEFAULT_DESKTOP_COLLAPSED_INPUT_DOCK
-        : savedDesktopCollapsedInputDock === 'true'
-
-    const savedProcessCollapseEnabled = localStorage.getItem(STORAGE_KEY_PROCESS_COLLAPSE_ENABLED)
-    const processCollapseEnabled =
-      savedProcessCollapseEnabled === null
-        ? DEFAULT_PROCESS_COLLAPSE_ENABLED
-        : savedProcessCollapseEnabled === 'true'
-
-    const savedShowTimelineNotices = localStorage.getItem(STORAGE_KEY_SHOW_TIMELINE_NOTICES)
-    const showTimelineNotices =
-      savedShowTimelineNotices === null ? DEFAULT_SHOW_TIMELINE_NOTICES : savedShowTimelineNotices === 'true'
-
-    const savedShowTurnDiff = localStorage.getItem(STORAGE_KEY_SHOW_TURN_DIFF)
-    const showTurnDiff = savedShowTurnDiff === null ? DEFAULT_SHOW_TURN_DIFF : savedShowTurnDiff === 'true'
-
-    const savedShowQueuedCompaction = localStorage.getItem(STORAGE_KEY_SHOW_QUEUED_COMPACTION)
-    const showQueuedCompaction =
-      savedShowQueuedCompaction === null ? DEFAULT_SHOW_QUEUED_COMPACTION : savedShowQueuedCompaction === 'true'
-
-    const savedComposerSelectorStyle = localStorage.getItem(STORAGE_KEY_COMPOSER_SELECTOR_STYLE)
-    const composerSelectorStyle: ComposerSelectorStyle =
-      savedComposerSelectorStyle === 'seat' ? 'seat' : DEFAULT_COMPOSER_SELECTOR_STYLE
-
-    const codeBlockThemeLight = normalizeCodeBlockTheme(
-      localStorage.getItem(STORAGE_KEY_CODE_BLOCK_THEME_LIGHT) || DEFAULT_CODE_BLOCK_THEME_LIGHT,
-      DEFAULT_CODE_BLOCK_THEME_LIGHT,
-    )
-    const codeBlockThemeDark = normalizeCodeBlockTheme(
-      localStorage.getItem(STORAGE_KEY_CODE_BLOCK_THEME_DARK) || DEFAULT_CODE_BLOCK_THEME_DARK,
-      DEFAULT_CODE_BLOCK_THEME_DARK,
-    )
-
+    // localStorage 只负责读出原始值；默认值、校验与迁移统一由 normalizeThemeBackup 决定。
+    // 重载与「导入设置备份」因此走同一条路径，不会再出现某个字段只写不读 / 只导不入。
     this.state = {
-      presetId: normalizedPreset,
-      colorMode: savedMode,
-      customCSS: savedCSS,
-      customCSSSnippets,
-      activeCustomCSSSnippetId,
-      collapseUserMessages,
-      renderUserMarkdown,
-      renderHtmlContent,
-      streamPacingEnabled,
-      streamFadeEnabled,
-      markdownCodeFoldEnabled,
-      stepFinishDisplay,
-      completedAtFormat,
-      reasoningDisplayMode,
-      wideMode: savedWideMode,
-      chatContentWidth: savedChatContentWidth,
-      chatInputWidth: savedChatInputWidth,
-      diffStyle,
-      descriptiveToolSteps,
-      inlineToolRequests,
-      codeWordWrap,
-      uiFontScale,
-      codeFontScale,
-      toolCardStyle,
-      immersiveMode,
-      compactInlinePermission,
-      compactionAutoCollapse,
-      queueAutoCollapse,
-      glassEffect,
-      appearanceStyle,
-      glassAlpha,
-      wallpaperEnabled,
-      wallpaperFit,
-      wallpaperInChat,
-      wallpaperFileName: wallpaperFileName || null,
+      ...normalizeThemeBackup(readStoredThemeBackup()),
       wallpaperUrl: null,
       liveBackdrop: false,
-      desktopBackdrop,
-      backdropBlur,
-      backdropInterval,
-      queueFollowupMessages,
-      queueDeliveryChipVisible,
-      manualTerminalTitles,
-      externalFileDropMode,
-      outlineCurrentHighlight,
-      actionsOnLatestAssistantOnly,
-      desktopCollapsedInputDock,
-      processCollapseEnabled,
-      showTimelineNotices,
-      showTurnDiff,
-      showQueuedCompaction,
-      composerSelectorStyle,
-      codeBlockThemeLight,
-      codeBlockThemeDark,
     }
   }
 
@@ -1798,7 +1645,9 @@ function normalizeThemeBackup(raw: unknown): ThemeBackup {
         : DEFAULT_STEP_FINISH_DISPLAY,
     completedAtFormat: parsed?.completedAtFormat === 'dateTime' ? 'dateTime' : DEFAULT_COMPLETED_AT_FORMAT,
     reasoningDisplayMode:
-      parsed?.reasoningDisplayMode === 'italic' || parsed?.reasoningDisplayMode === 'markdown'
+      parsed?.reasoningDisplayMode === 'capsule' ||
+      parsed?.reasoningDisplayMode === 'italic' ||
+      parsed?.reasoningDisplayMode === 'markdown'
         ? parsed.reasoningDisplayMode
         : DEFAULT_REASONING_DISPLAY_MODE,
     wideMode: parsed?.wideMode === true,
@@ -1835,9 +1684,23 @@ function normalizeThemeBackup(raw: unknown): ThemeBackup {
       typeof parsed?.queueAutoCollapse === 'boolean' ? parsed.queueAutoCollapse : DEFAULT_QUEUE_AUTO_COLLAPSE,
     glassEffect: typeof parsed?.glassEffect === 'boolean' ? parsed.glassEffect : DEFAULT_GLASS_EFFECT,
     appearanceStyle: parsed?.appearanceStyle === 'glass' ? 'glass' : DEFAULT_APPEARANCE_STYLE,
-    glassAlpha: clampGlassAlpha(typeof parsed?.glassAlpha === 'number' ? parsed.glassAlpha : DEFAULT_GLASS_ALPHA),
-    backdropBlur: typeof parsed?.backdropBlur === 'number' ? parsed.backdropBlur : DEFAULT_BACKDROP_BLUR,
-    backdropInterval: DEFAULT_BACKDROP_INTERVAL,
+    glassAlpha:
+      typeof parsed?.glassAlpha === 'number' &&
+      Number.isFinite(parsed.glassAlpha) &&
+      parsed.glassAlpha !== LEGACY_GLASS_ALPHA
+        ? clampGlassAlpha(parsed.glassAlpha)
+        : DEFAULT_GLASS_ALPHA,
+    backdropBlur:
+      typeof parsed?.backdropBlur === 'number' && Number.isFinite(parsed.backdropBlur)
+        ? Math.max(0, Math.min(96, Math.round(parsed.backdropBlur)))
+        : DEFAULT_BACKDROP_BLUR,
+    backdropInterval:
+      typeof parsed?.backdropInterval === 'number' &&
+      Number.isFinite(parsed.backdropInterval) &&
+      parsed.backdropInterval > 0
+        ? Math.min(BACKDROP_INTERVAL_MAX, Math.max(BACKDROP_INTERVAL_MIN, Math.round(parsed.backdropInterval)))
+        : DEFAULT_BACKDROP_INTERVAL,
+    desktopBackdrop: parsed?.desktopBackdrop === 'live' ? 'live' : DEFAULT_DESKTOP_BACKDROP,
     wallpaperEnabled:
       typeof parsed?.wallpaperEnabled === 'boolean' ? parsed.wallpaperEnabled : DEFAULT_WALLPAPER_ENABLED,
     wallpaperFit: parsed?.wallpaperFit === 'contain' ? 'contain' : DEFAULT_WALLPAPER_FIT,
@@ -1846,7 +1709,6 @@ function normalizeThemeBackup(raw: unknown): ThemeBackup {
     wallpaperFileName: typeof parsed?.wallpaperFileName === 'string' ? parsed.wallpaperFileName : null,
     wallpaperUrl: null,
     liveBackdrop: false,
-    desktopBackdrop: DEFAULT_DESKTOP_BACKDROP,
     queueFollowupMessages:
       typeof parsed?.queueFollowupMessages === 'boolean'
         ? parsed.queueFollowupMessages
@@ -1946,6 +1808,9 @@ export function importThemeBackup(raw: unknown): void {
   localStorage.setItem(STORAGE_KEY_GLASS_EFFECT, String(backup.glassEffect))
   localStorage.setItem(STORAGE_KEY_APPEARANCE_STYLE, backup.appearanceStyle)
   localStorage.setItem(STORAGE_KEY_GLASS_ALPHA, String(backup.glassAlpha))
+  localStorage.setItem(STORAGE_KEY_DESKTOP_BACKDROP, backup.desktopBackdrop)
+  localStorage.setItem(STORAGE_KEY_BACKDROP_INTERVAL, String(backup.backdropInterval))
+  localStorage.setItem(STORAGE_KEY_BACKDROP_BLUR, String(backup.backdropBlur))
   localStorage.setItem(STORAGE_KEY_WALLPAPER_ENABLED, String(backup.wallpaperEnabled))
   localStorage.setItem(STORAGE_KEY_WALLPAPER_FIT, backup.wallpaperFit)
   localStorage.setItem(STORAGE_KEY_WALLPAPER_IN_CHAT, String(backup.wallpaperInChat))

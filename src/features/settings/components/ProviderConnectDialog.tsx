@@ -23,6 +23,7 @@ import {
 import { removeCredential } from '../../../api/credential'
 import { refreshModels } from '../../../hooks/useModels'
 import {
+  providerFormDefaults,
   useProviderConnectionController,
   type ProviderConnectMethod,
 } from '../../../hooks/useProviderConnectionController'
@@ -88,7 +89,7 @@ export function ProviderConnectDialog({ isOpen, onClose, directory, serverId, in
 }
 
 // ============================================
-// Picker：列出带 key/oauth 连接方法的 provider
+// Picker：列出带 key/oauth/external 连接方法的 provider
 // ============================================
 
 function ProviderPicker({
@@ -147,7 +148,9 @@ function ProviderPicker({
 
   const providers = useMemo(() => {
     const withMethods = (integrations ?? []).filter(entry =>
-      entry.methods.some(method => method.type === 'key' || method.type === 'oauth'),
+      entry.methods.some(
+        method => method.type === 'key' || method.type === 'oauth' || method.type === 'external',
+      ),
     )
     const featured = FEATURED.flatMap(id => {
       const hit = withMethods.find(entry => entry.id === id)
@@ -352,11 +355,19 @@ function ErrorRow({ controller }: { controller: Controller }) {
   )
 }
 
-/** 表单视图（官方 AuthFormView 同款）：string 字段逐个推进，options 字段列表选择 */
+/** 表单视图（官方 AuthFormView 同款）：string 字段逐个推进，options 字段列表选择，custom 字段允许手输 */
 function AuthFormView({ controller }: { controller: Controller }) {
   const { t } = useTranslation(['settings', 'common'])
-  const [value, setValue] = useState<Record<string, string>>({})
+  const defaults = useMemo(() => providerFormDefaults(controller.currentMethod), [controller.currentMethod])
+  const [value, setValue] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(defaults).flatMap(([key, defaultValue]) =>
+        typeof defaultValue === 'string' ? [[key, defaultValue] as [string, string]] : [],
+      ),
+    ),
+  )
   const [index, setIndex] = useState(0)
+  const [customOn, setCustomOn] = useState(false)
 
   const fields = useMemo(
     () =>
@@ -379,68 +390,115 @@ function AuthFormView({ controller }: { controller: Controller }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, index, value])
 
+  // 可见字段的 default 只做预填；提交当前字段时才写进答案，避免把条件未满足的值发给服务端
+  const answerOf = (field: (typeof fields)[number]) => value[field.key] ?? field.default
+
   const next = async (fieldIndex: number, answer: Record<string, string>) => {
     const selected = controller.methodIndex
     if (selected === undefined) return
     const following = fields.findIndex((field, i) => i > fieldIndex && matches(field, answer))
     if (following !== -1) {
       setIndex(following)
+      setCustomOn(false)
       return
     }
     await controller.select(selected, answer as FormAnswer)
   }
 
-  const valid = current ? (current.field.required ? (value[current.field.key] ?? '').trim().length > 0 : true) : false
+  const valid = current
+    ? !current.field.required || (answerOf(current.field) ?? '').trim().length > 0
+    : false
 
   if (!current) return null
   const field = current.field
+  const currentAnswer = answerOf(field)
+  const options = field.options ?? []
+  const showList = options.length > 0
+  // 官方同款：custom 字段在用户选择「自定义」或当前值不在选项里时展示输入框
+  const customVisible =
+    Boolean(field.custom) &&
+    (customOn || (currentAnswer !== undefined && !options.some(option => option.value === currentAnswer)))
 
-  if (field.options) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <div className="text-[length:var(--fs-base)] text-text-200">{field.title}</div>
-        <div className="flex flex-col">
-          {field.options.map(option => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                const nextValue = { ...value, [field.key]: option.value }
-                setValue(nextValue)
-                void next(current.index, nextValue)
-              }}
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-bg-200/60 transition-colors"
-            >
-              <span className="text-text-100">{option.label}</span>
-              <span className="text-[length:var(--fs-sm)] text-text-500">{option.description}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    )
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!valid) return
+    const nextValue = currentAnswer !== undefined ? { ...value, [field.key]: currentAnswer } : value
+    if (currentAnswer !== undefined) setValue(nextValue)
+    void next(current.index, nextValue)
   }
 
   return (
-    <form
-      className="flex flex-col items-start gap-4"
-      onSubmit={event => {
-        event.preventDefault()
-        if (valid) void next(current.index, value)
-      }}
-    >
-      <label className="flex w-full flex-col gap-1 text-text-200">
-        {field.title}
-        <input
-          type="text"
-          value={value[field.key] ?? ''}
-          placeholder={field.placeholder}
-          onChange={event => setValue(prev => ({ ...prev, [field.key]: event.target.value }))}
-          className="w-full rounded-md border border-border-200 bg-bg-100 px-3 py-2 text-[length:var(--fs-base)] text-text-100 placeholder:text-text-500 focus:outline-none focus:border-border-100"
-        />
-      </label>
-      <Button type="submit" variant="primary" disabled={!valid}>
-        {t('common:continue')}
-      </Button>
+    <form className="flex w-full flex-col items-start gap-4" onSubmit={submit}>
+      {showList ? (
+        <div className="flex w-full flex-col gap-1.5">
+          <div className="text-[length:var(--fs-base)] text-text-200">{field.title}</div>
+          {field.description && (
+            <div className="text-[length:var(--fs-sm)] text-text-400">{field.description}</div>
+          )}
+          <div className="flex flex-col">
+            {options.map(option => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  const nextValue = { ...value, [field.key]: option.value }
+                  setValue(nextValue)
+                  setCustomOn(false)
+                  void next(current.index, nextValue)
+                }}
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-bg-200/60 transition-colors"
+              >
+                <span className="text-text-100">{option.label}</span>
+                <span className="text-[length:var(--fs-sm)] text-text-500">{option.description}</span>
+              </button>
+            ))}
+            {field.custom && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomOn(true)
+                  setValue(prev => ({ ...prev, [field.key]: currentAnswer ?? '' }))
+                }}
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-text-200 hover:bg-bg-200/60 transition-colors"
+              >
+                {t('settings:providerConnect.customOption')}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <label className="flex w-full flex-col gap-1 text-text-200">
+          {field.title}
+          {field.description && (
+            <span className="text-[length:var(--fs-sm)] text-text-400">{field.description}</span>
+          )}
+          <input
+            type="text"
+            value={currentAnswer ?? ''}
+            placeholder={field.placeholder}
+            onChange={event => setValue(prev => ({ ...prev, [field.key]: event.target.value }))}
+            className="w-full rounded-md border border-border-200 bg-bg-100 px-3 py-2 text-[length:var(--fs-base)] text-text-100 placeholder:text-text-500 focus:outline-none focus:border-border-100"
+          />
+        </label>
+      )}
+      {showList && field.custom && customVisible && (
+        <label className="flex w-full flex-col gap-1 text-text-200">
+          {t('settings:providerConnect.customOption')}
+          <input
+            type="text"
+            autoFocus
+            value={currentAnswer ?? ''}
+            placeholder={field.placeholder ?? t('settings:providerConnect.customPlaceholder')}
+            onChange={event => setValue(prev => ({ ...prev, [field.key]: event.target.value }))}
+            className="w-full rounded-md border border-border-200 bg-bg-100 px-3 py-2 text-[length:var(--fs-base)] text-text-100 placeholder:text-text-500 focus:outline-none focus:border-border-100"
+          />
+        </label>
+      )}
+      {(!showList || (field.custom && customVisible)) && (
+        <Button type="submit" variant="primary" disabled={!valid}>
+          {t('common:continue')}
+        </Button>
+      )}
     </form>
   )
 }

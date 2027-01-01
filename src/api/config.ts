@@ -106,11 +106,11 @@ export function mergeConfigInfo(sources: ConfigSource[]): ConfigInfo {
 /**
  * 更新 shell。
  *
- * v2 的 `config.update` 只支持 shell 这一个字段。
+ * 2.7 的 `experimental.config.update` 可能更新多个字段，本层只暴露 shell。
  */
 export async function updateShell(shell: string | null, serverId?: string): Promise<void> {
   const sdk = getSDKClient(serverId)
-  await sdk.config.update({ shell })
+  await sdk.experimental.config.update({ shell })
 }
 
 /**
@@ -150,7 +150,7 @@ export async function writeGlobalConfigDocument(config: ConfigInfo, serverId?: s
 
   const sdk = getSDKClient(serverId)
   const payload = new TextEncoder().encode(`${JSON.stringify(config, null, 2)}\n`)
-  await sdk.file.write({ path, payload })
+  await sdk.experimental.file.write({ path, payload })
   return path
 }
 

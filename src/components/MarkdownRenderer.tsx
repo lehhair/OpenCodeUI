@@ -20,6 +20,7 @@ import { useResponsiveMaxHeight } from '../hooks/useResponsiveMaxHeight'
 import { useUiDisclosureState } from '../utils/uiDisclosureState'
 import { detectLanguage } from '../utils/languageUtils'
 import { isTauri } from '../utils/tauri'
+import { requestOpenLocalFile } from '../utils/localFileLink'
 import { marked } from 'marked'
 import type { Tokens } from 'marked'
 import { isMarkupPreviewLanguage, projectMarkdownStream, stripLeadingHtmlComments, type MarkdownStreamProjection } from './markdownStream'
@@ -28,6 +29,9 @@ import { appendStreamingTextWithFade, createStreamFadeState, resetStreamFade } f
 import { BoundedCache } from '../utils/boundedCache'
 import { measurePerf, notePerf } from '../utils/perfTrace'
 import { renderMarkdownToHtml, renderKatexHtml, sanitizeHtml } from './markdownHtmlRenderer'
+import { getLocalFilePath } from './markdownParseCore'
+import { findSessionReferences, isSessionReference, markSessionLinks } from './markdownSessionLinks'
+import { useSessionNavigation } from '../contexts/SessionNavigationContext'
 import { cancelMarkdownParse, parseMarkdownInWorker } from '../lib/markdownWorkerClient'
 import { getFootnoteId, scanTextSegments } from './markdownSegments'
 import { trimUnstableInlineTail } from './markdownInlineLookahead'
@@ -194,15 +198,15 @@ function tryAppendLiveText(root: HTMLElement, suffix: string, cached: { node: Te
   return true
 }
 
-function applyMarkdownHtml(root: HTMLElement, html: string) {
+function applyMarkdownHtml(root: HTMLElement, html: string, linkSessions = false) {
   if (!root.hasChildNodes()) {
     root.innerHTML = html
-    decorateMarkdownDom(root)
+    decorateMarkdownDom(root, linkSessions)
     return
   }
   const next = document.createElement('div')
   next.innerHTML = html
-  decorateMarkdownDom(next)
+  decorateMarkdownDom(next, linkSessions)
   const dirtySelectValues = Array.from(
     root.querySelectorAll<HTMLSelectElement>(`select[${MARKDOWN_USER_STATE_ATTRIBUTE}]`),
     select => new Set(Array.from(select.selectedOptions, option => option.value)),
@@ -236,8 +240,15 @@ function decodeLocalFileHref(href?: string): string | null {
 }
 
 function openLocalFilePath(filePath: string) {
-  if (!isTauri()) return
-  import('@tauri-apps/plugin-opener').then(mod => mod.openPath(filePath)).catch(() => {})
+  // 只有设备上的绝对路径才交给系统打开（桌面端沿用原行为）。
+  // 工作区相对路径必须相对会话目录解析，统一交给 App 的内置文件预览；
+  // Web/PWA 没有本地文件系统权限，也走同一条预览链路（远程服务器上的路径同样有效）。
+  const deviceAbsolute = /^[A-Za-z]:[\\/]/.test(filePath)
+  if (isTauri() && deviceAbsolute) {
+    import('@tauri-apps/plugin-opener').then(mod => mod.openPath(filePath)).catch(() => {})
+    return
+  }
+  requestOpenLocalFile(filePath)
 }
 
 function getOrderedListPadding(start: number, itemCount: number): string {
@@ -324,7 +335,30 @@ function MarkdownTableHeader({ children, isReasoning }: { children: React.ReactN
   return <thead className={isReasoning ? 'text-text-400' : 'text-text-200'}>{children}</thead>
 }
 
-function renderTableFromSrc(src: string, isReasoning: boolean): React.ReactNode {
+function SessionReferenceButton({ id }: { id: string }) {
+  return (
+    <button type="button" className="markdown-session-link" data-session-id={id} title={id}>
+      {id}
+    </button>
+  )
+}
+
+function renderSessionReferenceText(text: string, enabled: boolean): React.ReactNode {
+  if (!enabled) return text
+  const references = findSessionReferences(text)
+  if (!references.length) return text
+  const nodes: React.ReactNode[] = []
+  let start = 0
+  references.forEach((reference, index) => {
+    if (reference.start > start) nodes.push(text.slice(start, reference.start))
+    nodes.push(<SessionReferenceButton key={`${reference.start}-${index}`} id={reference.id} />)
+    start = reference.end
+  })
+  if (start < text.length) nodes.push(text.slice(start))
+  return nodes
+}
+
+function renderTableFromSrc(src: string, isReasoning: boolean, sessionLinksEnabled: boolean): React.ReactNode {
   const tokens = marked.lexer(src)
   const tableToken = tokens.find(t => t.type === 'table') as Tokens.Table | undefined
   if (!tableToken) return null
@@ -348,7 +382,9 @@ function renderTableFromSrc(src: string, isReasoning: boolean): React.ReactNode 
                 {isLastHeader && copyText && !isReasoning ? (
                   <>
                     <span className="block pr-8">
-                      {cell.tokens ? renderInlineTokensToReact(cell.tokens, isReasoning) : cell.text}
+                      {cell.tokens
+                        ? renderInlineTokensToReact(cell.tokens, isReasoning, sessionLinksEnabled)
+                        : renderSessionReferenceText(cell.text, sessionLinksEnabled)}
                     </span>
                     <span className="absolute inset-y-0 right-0 flex items-center px-2">
                       <CopyButton
@@ -359,9 +395,9 @@ function renderTableFromSrc(src: string, isReasoning: boolean): React.ReactNode 
                     </span>
                   </>
                 ) : cell.tokens ? (
-                  renderInlineTokensToReact(cell.tokens, isReasoning)
+                  renderInlineTokensToReact(cell.tokens, isReasoning, sessionLinksEnabled)
                 ) : (
-                  cell.text
+                  renderSessionReferenceText(cell.text, sessionLinksEnabled)
                 )}
               </MarkdownTableCell>
             )
@@ -373,7 +409,9 @@ function renderTableFromSrc(src: string, isReasoning: boolean): React.ReactNode 
           <MarkdownTableRow key={rowIndex} isReasoning={isReasoning}>
             {row.map((cell, cellIndex) => (
               <MarkdownTableCell key={cellIndex} isHeader={false} isReasoning={isReasoning} align={cell.align}>
-                {cell.tokens ? renderInlineTokensToReact(cell.tokens, isReasoning) : cell.text}
+                {cell.tokens
+                  ? renderInlineTokensToReact(cell.tokens, isReasoning, sessionLinksEnabled)
+                  : renderSessionReferenceText(cell.text, sessionLinksEnabled)}
               </MarkdownTableCell>
             ))}
           </MarkdownTableRow>
@@ -383,47 +421,54 @@ function renderTableFromSrc(src: string, isReasoning: boolean): React.ReactNode 
   )
 }
 
-function renderInlineTokensToReact(tokens: unknown[], _isReasoning: boolean): React.ReactNode {
+function renderInlineTokensToReact(tokens: unknown[], _isReasoning: boolean, sessionLinksEnabled: boolean): React.ReactNode {
   return tokens.map((token, index) => {
     const item = token as Record<string, unknown>
     if (item.type === 'text') {
       const nested = item.tokens as unknown[] | undefined
-      if (nested?.length) return <Fragment key={index}>{renderInlineTokensToReact(nested, _isReasoning)}</Fragment>
-      return renderSegmentsToReact(scanTextSegments(String(item.text ?? '')), `text-${index}`, _isReasoning)
+      if (nested?.length) return <Fragment key={index}>{renderInlineTokensToReact(nested, _isReasoning, sessionLinksEnabled)}</Fragment>
+      return renderSegmentsToReact(scanTextSegments(String(item.text ?? '')), `text-${index}`, _isReasoning, sessionLinksEnabled)
     }
-    if (item.type === 'strong') return <strong key={index} className={_isReasoning ? 'font-semibold text-text-300' : 'font-semibold text-text-100'}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning)}</strong>
-    if (item.type === 'em') return <em key={index} className={_isReasoning ? 'italic text-text-300' : 'italic text-text-200'}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning)}</em>
+    if (item.type === 'strong') return <strong key={index} className={_isReasoning ? 'font-semibold text-text-300' : 'font-semibold text-text-100'}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning, sessionLinksEnabled)}</strong>
+    if (item.type === 'em') return <em key={index} className={_isReasoning ? 'italic text-text-300' : 'italic text-text-200'}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning, sessionLinksEnabled)}</em>
     // 删除线只来自 ~~...~~（tokenizer 已限制单 ~ 不产生 del）
     if (item.type === 'del') {
-      return <del key={index} className={_isReasoning ? 'text-text-500 line-through decoration-text-500/50' : 'text-text-400 line-through decoration-text-400/50'}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning)}</del>
+      return <del key={index} className={_isReasoning ? 'text-text-500 line-through decoration-text-500/50' : 'text-text-400 line-through decoration-text-400/50'}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning, sessionLinksEnabled)}</del>
     }
     if (item.type === 'codespan') {
       // 与 markdownHtmlRenderer 的 codespan 保持一致（两条路径不一致的话，
       // 同一条消息里会出现两种内联代码样式）
+      const code = String(item.text ?? '')
+      const className =
+        'inline-flex items-center font-mono text-[0.875em] leading-[19px] break-words bg-bg-200 border-[0.5px] border-text-100/10 rounded-md px-[5px]'
+      if (sessionLinksEnabled && isSessionReference(code)) {
+        return (
+          <button key={index} type="button" className="markdown-session-link" data-session-id={code} title={code}>
+            <code className={className}>{code}</code>
+          </button>
+        )
+      }
       return (
-        <code
-          key={index}
-          className="inline-flex items-center font-mono text-[0.875em] leading-[19px] break-words bg-bg-200 border-[0.5px] border-text-100/10 rounded-md px-[5px]"
-        >
-          {String(item.text ?? '')}
+        <code key={index} className={className}>
+          {code}
         </code>
       )
     }
     if (item.type === 'link') {
       const href = typeof item.href === 'string' ? item.href : undefined
-      if (isUnsafeHrefInline(href)) return <span key={index}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning)} [blocked]</span>
-      const localPath = decodeLocalFileHrefInline(href) ?? getWindowsAbsolutePathInline(href)
+      if (isUnsafeHrefInline(href)) return <span key={index}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning, false)} [blocked]</span>
+      const localPath = decodeLocalFileHrefInline(href) ?? getLocalFilePath(href)
       const className = _isReasoning
         ? 'text-[length:var(--fs-sm)] font-medium text-accent-main-200/80 hover:text-accent-main-200 underline underline-offset-2 transition-colors'
         : 'font-medium text-accent-main-100 hover:text-accent-main-200 underline underline-offset-2 transition-colors'
       if (localPath) {
         return (
           <a key={index} href={encodeLocalFileHrefInline(localPath)} title={localPath} className={className} onClick={e => { e.preventDefault(); openLocalFilePath(localPath) }}>
-            {renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning)}
+            {renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning, false)}
           </a>
         )
       }
-      return <a key={index} href={href} target="_blank" rel="noopener noreferrer" className={className}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning)}</a>
+      return <a key={index} href={href} target="_blank" rel="noopener noreferrer" className={className}>{renderInlineTokensToReact((item.tokens as unknown[]) ?? [], _isReasoning, false)}</a>
     }
     if (item.type === 'image') {
       const src = typeof item.href === 'string' ? item.href : undefined
@@ -445,24 +490,24 @@ function renderInlineTokensToReact(tokens: unknown[], _isReasoning: boolean): Re
 }
 
 /** 把统一扫描出的 segments 渲染成 React 节点（表格单元格路径）。 */
-function renderSegmentsToReact(segments: MarkdownSegment[], keyPrefix: string, isReasoning: boolean): React.ReactNode {
+function renderSegmentsToReact(segments: MarkdownSegment[], keyPrefix: string, isReasoning: boolean, sessionLinksEnabled: boolean): React.ReactNode {
   return segments.map((segment, index) => {
     const key = `${keyPrefix}-${index}`
     switch (segment.type) {
       case 'text':
-        return <Fragment key={key}>{segment.text}</Fragment>
+        return <Fragment key={key}>{renderSessionReferenceText(segment.text, sessionLinksEnabled)}</Fragment>
       case 'math':
         return <span key={key} dangerouslySetInnerHTML={{ __html: renderKatexHtml(segment.latex, segment.display) }} />
       case 'mark': {
         const className = isReasoning
           ? 'rounded-sm bg-bg-300/70 px-0.5 text-text-300'
           : 'rounded-sm bg-accent-main-100/15 px-0.5 text-text-100'
-        return <mark key={key} className={className}>{renderSegmentsToReact(segment.children, key, isReasoning)}</mark>
+        return <mark key={key} className={className}>{renderSegmentsToReact(segment.children, key, isReasoning, sessionLinksEnabled)}</mark>
       }
       case 'sup':
-        return <sup key={key}>{renderSegmentsToReact(segment.children, key, isReasoning)}</sup>
+        return <sup key={key}>{renderSegmentsToReact(segment.children, key, isReasoning, sessionLinksEnabled)}</sup>
       case 'sub':
-        return <sub key={key}>{renderSegmentsToReact(segment.children, key, isReasoning)}</sub>
+        return <sub key={key}>{renderSegmentsToReact(segment.children, key, isReasoning, sessionLinksEnabled)}</sub>
       case 'footnoteRef': {
         const id = getFootnoteId(segment.label)
         const className = isReasoning ? 'align-super text-[0.75em] text-accent-main-200/80' : 'align-super text-[0.75em] text-accent-main-100'
@@ -486,11 +531,6 @@ function isUnsafeImageSrcInline(src?: string): boolean {
   if (!src) return false
   if (/^data:/i.test(src.trim())) return true
   return isUnsafeHrefInline(src)
-}
-
-function getWindowsAbsolutePathInline(value: string | undefined): string | null {
-  if (!value) return null
-  try { const decoded = decodeURIComponent(value); return /^[A-Za-z]:[\\/]/.test(decoded) ? decoded : null } catch { return value }
 }
 
 function encodeLocalFileHrefInline(filePath: string): string {
@@ -900,7 +940,7 @@ function MarkdownHtmlArtifact({
 
 // ─── DOM decoration and native control state ────────────────────
 
-function decorateMarkdownDom(root: HTMLElement) {
+function decorateMarkdownDom(root: HTMLElement, linkSessions = false) {
   root.querySelectorAll('img').forEach(image => {
     const dimensions = inferImageDimensions(image.currentSrc || image.src)
     if (dimensions && !image.hasAttribute('width') && !image.hasAttribute('height')) {
@@ -923,6 +963,8 @@ function decorateMarkdownDom(root: HTMLElement) {
     input.readOnly = true
     input.className = 'mr-2 align-middle'
   })
+
+  if (linkSessions) markSessionLinks(root)
 }
 
 function preserveMarkdownControlState(fromElement: HTMLElement, toElement: HTMLElement) {
@@ -964,12 +1006,14 @@ const MarkdownDomBlock = memo(function MarkdownDomBlock({
   isReasoning,
   isLive,
   renderHtml,
+  linkSessions = false,
   enableFade = true,
 }: {
   src: string
   isReasoning: boolean
   isLive?: boolean
   renderHtml: boolean
+  linkSessions?: boolean
   enableFade?: boolean
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -1020,7 +1064,7 @@ const MarkdownDomBlock = memo(function MarkdownDomBlock({
       if (appliedHtmlRef.current !== html) {
         appliedHtmlRef.current = html
         lastLiveTextRef.current.node = null
-        measurePerf('markdown.morph', () => applyMarkdownHtml(root, html), 6)
+        measurePerf('markdown.morph', () => applyMarkdownHtml(root, html, linkSessions), 6)
       }
       appliedSrcRef.current = renderSrc
     }
@@ -1104,7 +1148,7 @@ const MarkdownDomBlock = memo(function MarkdownDomBlock({
         )
       : getCachedHtml(renderSrc, isReasoning, renderHtml)
     applyHtml(html)
-  }, [renderSrc, isReasoning, isLive, renderHtml, parseKey])
+  }, [renderSrc, isReasoning, isLive, renderHtml, linkSessions, parseKey])
 
   const handleClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return
@@ -1187,6 +1231,7 @@ const MarkdownStreamBlock = memo(function MarkdownStreamBlock({
   isReasoning,
   isStreaming,
   renderHtml,
+  sessionLinksEnabled,
   enableFade,
 }: {
   src: string
@@ -1196,6 +1241,7 @@ const MarkdownStreamBlock = memo(function MarkdownStreamBlock({
   isReasoning: boolean
   isStreaming: boolean
   renderHtml: boolean
+  sessionLinksEnabled: boolean
   enableFade: boolean
 }) {
   // 流式高亮/未完成态只对「未闭合 code」或 live 有意义；稳定 full 块 isStreaming 恒 false 以冻 memo
@@ -1222,7 +1268,7 @@ const MarkdownStreamBlock = memo(function MarkdownStreamBlock({
   if (mode === 'table') {
     return (
       <div className="markdown-stream-block">
-        <div className={MARKDOWN_BLOCK_CONTENT_CLASS}>{renderTableFromSrc(src, isReasoning)}</div>
+        <div className={MARKDOWN_BLOCK_CONTENT_CLASS}>{renderTableFromSrc(src, isReasoning, sessionLinksEnabled)}</div>
       </div>
     )
   }
@@ -1316,6 +1362,7 @@ const MarkdownStreamBlock = memo(function MarkdownStreamBlock({
         isReasoning={isReasoning}
         isLive={mode === 'live'}
         renderHtml={renderHtml}
+        linkSessions={sessionLinksEnabled}
         enableFade={enableFade}
       />
     </div>
@@ -1335,6 +1382,8 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   const isReasoning = variant === 'reasoning'
   const projectionKey = useId()
   const renderHtml = useRenderHtmlContent()
+  const { openReferencedSession } = useSessionNavigation()
+  const sessionLinksEnabled = !!openReferencedSession
   const streamPacingEnabled = useStreamPacingEnabled()
   const streamFadeEnabled = useStreamFadeEnabled()
   const renderHtmlImmediately = isStreaming && renderHtml && STREAMING_HTML_CONTENT_PATTERN.test(content)
@@ -1361,9 +1410,24 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
     }
   }, [projectionKey])
 
+  const handleMarkdownClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (event.defaultPrevented || !openReferencedSession) return
+      const target = event.target instanceof Element ? event.target : null
+      const button = target?.closest<HTMLButtonElement>('button.markdown-session-link[data-session-id]')
+      const sessionId = button?.dataset.sessionId
+      if (!button || !sessionId) return
+      event.preventDefault()
+      event.stopPropagation()
+      openReferencedSession(sessionId)
+    },
+    [openReferencedSession],
+  )
+
   return (
     <div
       className={`markdown-content ${isReasoning ? 'text-[length:var(--fs-sm)] leading-5 text-text-400' : 'text-[length:var(--fs-base)] leading-relaxed text-text-100'} break-words min-w-0 overflow-hidden ${className}`}
+      onClick={handleMarkdownClick}
     >
       {streamBlocks.map(block => (
         <MarkdownStreamBlock
@@ -1374,6 +1438,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
           complete={block.complete}
           isReasoning={isReasoning}
           renderHtml={renderHtml}
+          sessionLinksEnabled={sessionLinksEnabled}
           enableFade={streamFadeEnabled}
           isStreaming={
             isStreaming && (block.mode === 'live' || (block.mode === 'code' && !block.complete))

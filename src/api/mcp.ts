@@ -6,7 +6,8 @@
 //   - `mcp.status()`  → `mcp.list()`，返回 `{ location, data: McpServer[] }`，
 //     元素是 `{ name, status, integrationID? }`（v1 是 name → status 的 map）
 //   - 服务器标识字段是 **`server`**（v1 用 `name`）
-//   - 新增 `mcp.add` / `mcp.remove` / `mcp.connect` / `mcp.disconnect`
+//   - `mcp.add` / `mcp.remove` / `mcp.connect` / `mcp.disconnect` 在 2.7 中是
+//     `experimental.mcp.*`；顶层别名仍存在但已标记为下个小版本移除
 //   - 资源目录：v1 `experimental.resource.list()` → v2 `mcp.resource.catalog()`，
 //     返回 `{ resources[], templates[] }`
 //   - v1 的 `mcp.auth.*`（start/remove/callback/authenticate）在 v2 不存在；
@@ -87,7 +88,7 @@ export async function addMcpServer(
   serverId?: string,
 ): Promise<void> {
   const sdk = getSDKClient(serverId)
-  await sdk.mcp.add({ server: name, config, location: locationParam(directory, serverId) })
+  await sdk.experimental.mcp.add({ server: name, config, location: locationParam(directory, serverId) })
 }
 
 /**
@@ -95,7 +96,7 @@ export async function addMcpServer(
  */
 export async function removeMcpServer(name: string, directory?: string, serverId?: string): Promise<void> {
   const sdk = getSDKClient(serverId)
-  await sdk.mcp.remove({ server: name, location: locationParam(directory, serverId) })
+  await sdk.experimental.mcp.remove({ server: name, location: locationParam(directory, serverId) })
 }
 
 /**
@@ -103,7 +104,7 @@ export async function removeMcpServer(name: string, directory?: string, serverId
  */
 export async function connectMcpServer(name: string, directory?: string, serverId?: string): Promise<void> {
   const sdk = getSDKClient(serverId)
-  await sdk.mcp.connect({ server: name, location: locationParam(directory, serverId) })
+  await sdk.experimental.mcp.connect({ server: name, location: locationParam(directory, serverId) })
 }
 
 /**
@@ -111,5 +112,5 @@ export async function connectMcpServer(name: string, directory?: string, serverI
  */
 export async function disconnectMcpServer(name: string, directory?: string, serverId?: string): Promise<void> {
   const sdk = getSDKClient(serverId)
-  await sdk.mcp.disconnect({ server: name, location: locationParam(directory, serverId) })
+  await sdk.experimental.mcp.disconnect({ server: name, location: locationParam(directory, serverId) })
 }

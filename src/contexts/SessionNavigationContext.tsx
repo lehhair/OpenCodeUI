@@ -15,6 +15,12 @@ import { navigateByHash } from '../hooks/useRouter'
 export interface SessionNavigationContextValue {
   /** 导航到指定 session */
   navigateToSession: (sessionId: string, directory?: string) => void
+  /**
+   * 打开会话正文中引用的 ses_ 会话：先按当前 pane 的服务器解析并校验，
+   * 不存在/归档时不导航（由 ChatPane 提供，FileExplorer 等无会话上下文的
+   * 预览不会提供该处理器，因此其中的 Markdown 不会出现可点击引用）。
+   */
+  openReferencedSession?: (sessionId: string) => void
   /** 当前 pane / 视图正在查看的 session */
   currentSessionId?: string | null
   /** 当前 pane / 视图的有效目录 */

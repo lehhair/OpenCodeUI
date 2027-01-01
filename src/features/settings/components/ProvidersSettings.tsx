@@ -6,7 +6,7 @@
 //   + 常用 provider（未连接的 featured，点击进连接对话框）
 //
 // 来源标签的推导与官方 source() 同款：
-//   integration.connections 有 credential → method oauth ? account : api
+//   integration.connections 有 credential → method oauth ? account : external ? external : api
 //   有 env 连接 → env；integration 存在但无连接 → config；否则 → custom
 // 断开：遍历 credential connections 逐个 credential.remove（官方同款）
 // ============================================
@@ -24,7 +24,7 @@ import { ProviderConnectDialog } from './ProviderConnectDialog'
 import { SettingsSection } from './SettingsUI'
 import type { Provider } from '../../../api'
 
-type ProviderSource = 'env' | 'api' | 'account' | 'config' | 'custom'
+type ProviderSource = 'env' | 'api' | 'external' | 'account' | 'config' | 'custom'
 
 /** 官方 providers 页的 featured 顺序同款（picker 用的同一列表） */
 const POPULAR = ['opencode-go', 'opencode', 'anthropic', 'openai', 'google', 'openrouter', 'vercel']
@@ -61,7 +61,11 @@ export function ProvidersSettings() {
   const sourceOf = (item: Provider): ProviderSource => {
     const current = integrationFor(item)
     const credential = current?.connections.find(connection => connection.type === 'credential')
-    if (credential) return credential.method === 'oauth' ? 'account' : 'api'
+    if (credential) {
+      if (credential.method === 'oauth') return 'account'
+      if (credential.method === 'external') return 'external'
+      return 'api'
+    }
     if (current?.connections.some(connection => connection.type === 'env')) return 'env'
     if (current) return 'config'
     return 'custom'

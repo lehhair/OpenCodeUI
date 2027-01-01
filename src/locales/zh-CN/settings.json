@@ -25,6 +25,8 @@
       "headless": "无头"
     },
     "unsupportedForm": "该认证表单包含暂不支持的字段",
+    "customOption": "手动输入",
+    "customPlaceholder": "输入值",
     "oauth": {
       "expired": "授权已过期，请重试",
       "codeInvalid": "授权码无效",
@@ -290,6 +292,7 @@
     "source": {
       "env": "环境变量",
       "api": "API key",
+      "external": "外部凭据",
       "account": "账号",
       "config": "配置文件",
       "custom": "自定义"

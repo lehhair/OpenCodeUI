@@ -13,7 +13,7 @@ import { DiffViewer, useDiffViewerData, type ViewMode } from './DiffViewer'
 import { ViewModeSwitch } from './FullscreenViewer'
 import { getCurrentProject } from '../api/client'
 import { getSessionDiff } from '../api/session'
-import { getVcsDiff, getVcsInfo } from '../api/vcs'
+import { getVcsDiff, getVcsInfo, initVcs } from '../api/vcs'
 import type { ApiProject, FileDiff, VcsInfo } from '../api/types'
 import { detectLanguage } from '../utils/languageUtils'
 import { extractContentFromUnifiedDiff, reconstructBeforeAfterFromPatch } from '../utils/diffUtils'
@@ -88,6 +88,7 @@ export const SessionChangesPanel = memo(function SessionChangesPanel({
   const [project, setProject] = useState<ApiProject | null>(null)
   const [vcsInfo, setVcsInfo] = useState<VcsInfo | null>(null)
   const [projectLoading, setProjectLoading] = useState(false)
+  const [initializingGit, setInitializingGit] = useState(false)
   const [loadingModes, setLoadingModes] = useState({ git: false, branch: false, turn: false })
   const [loadedModes, setLoadedModes] = useState({ git: false, branch: false, turn: false })
   const [gitDiffs, setGitDiffs] = useState<FileDiff[]>([])
@@ -163,7 +164,7 @@ export const SessionChangesPanel = memo(function SessionChangesPanel({
     () => (changeMode === 'git' ? gitDiffs : changeMode === 'branch' ? branchDiffs : turnDiffs),
     [branchDiffs, changeMode, gitDiffs, turnDiffs],
   )
-  const loading = projectLoading || loadingModes[changeMode]
+  const loading = projectLoading || initializingGit || loadingModes[changeMode]
   // 仅「首次加载（还没数据）」才把内容区换成 loading 占位；
   // 已有数据时的自动刷新保留现有列表与预览，新数据到了就地更新——刷新无感。
   const initialLoading = loading && diffs.length === 0
@@ -456,6 +457,26 @@ export const SessionChangesPanel = memo(function SessionChangesPanel({
     await loadDiffMode(changeMode, { force: true, project: nextProject })
   }, [changeMode, loadDiffMode, loadProjectState])
 
+  const handleInitGit = useCallback(async () => {
+    if (initializingGit) return
+    setInitializingGit(true)
+    setError(null)
+
+    try {
+      await initVcs(directory, serverId)
+      // 仓库初始化后 project.vcs 才会从空变成 git。清掉 diff 的已加载标记，
+      // 让 project 更新触发的 effect 按当前模式重新拉取；这里不主动再拉一次，
+      // 否则 effect 和主动调用会并发请求同一份 diff。
+      setLoadedModes({ git: false, branch: false, turn: false })
+      await loadProjectState()
+    } catch (err) {
+      sessionErrorHandler('init git repository', err)
+      setError(err instanceof Error && err.message ? err.message : t('sessionChanges.failedToInitGit'))
+    } finally {
+      setInitializingGit(false)
+    }
+  }, [directory, initializingGit, loadProjectState, serverId, t])
+
   // 自动刷新：文件/分支变更事件 + session idle + SSE 重连（见 useAutoRefresh）
   useAutoRefresh(consumerId, sessionId ?? null, handleRefresh, !!sessionId, {
     watchDirectory: directory,
@@ -586,9 +607,14 @@ export const SessionChangesPanel = memo(function SessionChangesPanel({
             <div className="text-[length:var(--fs-base)] font-medium text-text-200">{t('sessionChanges.noGit')}</div>
             <div className="text-[length:var(--fs-sm)] text-text-400">{t('sessionChanges.noGitHint')}</div>
           </div>
-          {/* v2 删除了 project.initGit（没有初始化仓库的接口），
-              因此这里不再提供「Initialize Git repository」按钮，
-              只保留说明文案引导用户自行 git init。 */}
+          <button
+            type="button"
+            onClick={handleInitGit}
+            disabled={initializingGit}
+            className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-[length:var(--fs-sm)] font-medium bg-accent-main-100 text-oncolor-100 hover:bg-accent-main-200 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+          >
+            {initializingGit ? t('sessionChanges.initializingGit') : t('sessionChanges.initGit')}
+          </button>
           {error && <div className="text-[length:var(--fs-sm)] text-danger-100">{error}</div>}
         </div>
       </div>

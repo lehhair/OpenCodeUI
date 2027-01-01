@@ -174,8 +174,9 @@ export const CompactionPartView = memo(function CompactionPartView({
   // 结果标签（官方 outcome 同款）
   const outcome = (() => {
     if (!isFailed) {
-      const providerContext = message.status === 'completed' ? message.providerContext : undefined
-      return providerContext ? t('system.providerCompaction') : t('system.contextCompacted')
+      // 2.7 起 provider 压缩的判定从 providerContext 改为 native.messages（官方同款）
+      const providerCompaction = message.status === 'completed' && message.native?.messages
+      return providerCompaction ? t('system.providerCompaction') : t('system.contextCompacted')
     }
     const errorType = message.error?.type
     if (errorType === 'aborted') return t('system.compactionCancelled')

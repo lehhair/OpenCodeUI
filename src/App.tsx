@@ -48,6 +48,7 @@ import type { SettingsTab } from './features/settings/SettingsDialog'
 import { isTauri, isTauriMobile } from './utils/tauri'
 import { InternalDragLayer } from './components/InternalDragLayer'
 import { LiveBackdrop } from './features/appearance/LiveBackdrop'
+import { subscribeOpenLocalFile } from './utils/localFileLink'
 
 const SettingsDialog = lazy(() =>
   import('./features/settings/SettingsDialog').then(module => ({ default: module.SettingsDialog })),
@@ -274,13 +275,15 @@ function App() {
     },
     [allSessions, handleSelectSession],
   )
-  const handlePaletteOpenFile = useCallback(
+  // 命令面板与 Markdown 本地文件链接共用同一条「在右侧文件面板打开」路径
+  const handleOpenFile = useCallback(
     (path: string) => {
       const name = path.split(/[\\/]/).pop() ?? path
       layoutStore.openFilePreview({ path, name, directory: currentDirectory })
     },
     [currentDirectory],
   )
+  useEffect(() => subscribeOpenLocalFile(handleOpenFile), [handleOpenFile])
 
   const handleNewSession = useCallback(() => {
     const paneId = paneLayout.focusedPaneId ?? paneLayoutStore.getFocusedPaneId()
@@ -1124,7 +1127,7 @@ function App() {
             directory={focusedDirectory || currentDirectory || undefined}
             sessions={paletteSessions}
             onOpenSession={handlePaletteOpenSession}
-            onOpenFile={handlePaletteOpenFile}
+            onOpenFile={handleOpenFile}
           />
         </Suspense>
 

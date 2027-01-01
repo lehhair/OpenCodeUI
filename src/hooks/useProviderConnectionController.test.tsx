@@ -5,6 +5,7 @@ import type { IntegrationInfo } from '@opencode/client/promise'
 const {
   getIntegrationMock,
   connectKeyMock,
+  connectExternalMock,
   oauthConnectMock,
   oauthStatusMock,
   oauthCompleteMock,
@@ -14,6 +15,7 @@ const {
 } = vi.hoisted(() => ({
   getIntegrationMock: vi.fn(),
   connectKeyMock: vi.fn(),
+  connectExternalMock: vi.fn(),
   oauthConnectMock: vi.fn(),
   oauthStatusMock: vi.fn(),
   oauthCompleteMock: vi.fn(),
@@ -25,6 +27,7 @@ const {
 vi.mock('../api', () => ({
   getIntegration: getIntegrationMock,
   connectIntegrationKey: connectKeyMock,
+  connectIntegrationExternal: connectExternalMock,
   connectIntegrationOauth: oauthConnectMock,
   getIntegrationOauthStatus: oauthStatusMock,
   completeIntegrationOauth: oauthCompleteMock,
@@ -62,19 +65,21 @@ describe('useProviderConnectionController（官方 controller.ts 同款状态机
     oauthCompleteMock.mockResolvedValue(undefined)
     oauthCancelMock.mockResolvedValue(undefined)
     connectKeyMock.mockResolvedValue(undefined)
+    connectExternalMock.mockResolvedValue(undefined)
     getIntegrationMock.mockResolvedValue(integration([{ type: 'key', label: 'API key' }]))
   })
 
-  it('methods 过滤 key/oauth；无方法时退化为单个 API key 方法', async () => {
+  it('methods 过滤 key/oauth/external；无方法时退化为单个 API key 方法', async () => {
     getIntegrationMock.mockResolvedValue(
       integration([
         { type: 'env', label: 'env' } as never,
         { type: 'oauth', id: 'oauth', label: 'Sign in' } as never,
+        { type: 'external', id: 'adc', label: 'Google Cloud credentials' } as never,
       ]),
     )
     const { result } = render()
     await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(result.current.methods.map(m => m.type)).toEqual(['oauth'])
+    expect(result.current.methods.map(m => m.type)).toEqual(['oauth', 'external'])
 
     getIntegrationMock.mockResolvedValue(integration([]))
     const empty = renderHook(() => useProviderConnectionController({ provider: 'x', onComplete: vi.fn() }))
@@ -205,5 +210,61 @@ describe('useProviderConnectionController（官方 controller.ts 同款状态机
       await result.current.select(0, { region: 'us' })
     })
     expect(oauthConnectMock).toHaveBeenCalledWith('anthropic', 'oauth', { region: 'us' }, undefined, undefined)
+  })
+
+  it('external 方法：有表单时先进入 form 态，答案走 connect.external 并 finish', async () => {
+    getIntegrationMock.mockResolvedValue(
+      integration([
+        {
+          type: 'external',
+          id: 'adc',
+          label: 'Google Cloud credentials',
+          form: [
+            {
+              type: 'string',
+              key: 'project',
+              title: 'Google Cloud project',
+              required: true,
+              options: [{ value: 'demo-project', label: 'demo-project' }],
+              custom: true,
+            },
+          ],
+        } as never,
+      ]),
+    )
+    const onComplete = vi.fn()
+
+    const { result } = render('google-vertex', onComplete)
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.state).toBe('form')
+
+    await act(async () => {
+      await result.current.select(0, { project: 'demo-project' })
+    })
+
+    expect(connectExternalMock).toHaveBeenCalledWith(
+      'google-vertex',
+      'adc',
+      { project: 'demo-project' },
+      undefined,
+      undefined,
+    )
+    expect(oauthConnectMock).not.toHaveBeenCalled()
+    expect(refreshModelsMock).toHaveBeenCalled()
+    expect(onComplete).toHaveBeenCalled()
+  })
+
+  it('external 方法失败进入 error 状态并可重试，不触达 OAuth 流程', async () => {
+    getIntegrationMock.mockResolvedValue(
+      integration([{ type: 'external', id: 'profile', label: 'AWS profile' } as never]),
+    )
+    connectExternalMock.mockRejectedValueOnce(new Error('gcloud not found'))
+
+    const { result } = render('google-vertex')
+    await waitFor(() => expect(result.current.state === 'error' && result.current.error === 'gcloud not found').toBe(true))
+
+    expect(connectExternalMock).toHaveBeenCalledWith('google-vertex', 'profile', undefined, undefined, undefined)
+    expect(oauthConnectMock).not.toHaveBeenCalled()
+    expect(result.current.busy).toBe(false)
   })
 })

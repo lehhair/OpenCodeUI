@@ -87,6 +87,8 @@
     "noGit": "No Git repository detected",
     "noGitHint": "Initialize Git to start tracking session and current-turn changes",
     "initGit": "Initialize Git repository",
+    "initializingGit": "Initializing...",
+    "failedToInitGit": "Failed to initialize Git repository",
     "fileCount_one": "{{count}} file",
     "fileCount_other": "{{count}} files",
     "fileCountCompact": "{{count}}f",

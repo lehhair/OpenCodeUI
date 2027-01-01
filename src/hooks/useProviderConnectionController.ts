@@ -5,6 +5,7 @@
 //   integration.get → methods(key/oauth) → select
 //     → 有可见表单先填表（auth.form → auth.answer）
 //     → key：connect.key → finish
+//     → external：connect.external → finish（凭据由本机环境提供，无授权轮询）
 //     → oauth：oauth.connect → 拉起浏览器 → 1s 轮询 oauth.status
 //       → complete → finish；failed/expired → auth.error
 //   finish：失效并重拉 integration/provider/model → onComplete
@@ -17,6 +18,7 @@ import type { FormAnswer, IntegrationMethod } from '@opencode/client/promise'
 import {
   cancelIntegrationOauth,
   completeIntegrationOauth,
+  connectIntegrationExternal,
   connectIntegrationKey,
   connectIntegrationOauth,
   getIntegration,
@@ -27,17 +29,27 @@ import {
 import { refreshModels } from './useModels'
 import { openExternalUrl } from '../utils/externalUrl'
 
-export type ProviderConnectMethod = Extract<IntegrationMethod, { type: 'key' | 'oauth' }>
+export type ProviderConnectMethod = Extract<IntegrationMethod, { type: 'key' | 'oauth' | 'external' }>
 
 type AuthState = 'pending' | 'complete' | 'error' | 'form' | undefined
 
-/** 官方 hiddenDefaults 同款：hidden 且有 default 的字段自动并入答案 */
-function hiddenDefaults(method: ProviderConnectMethod | undefined): FormAnswer {
-  return Object.fromEntries(
-    (method?.form ?? []).flatMap(field =>
-      field.type !== 'external' && field.hidden && field.default !== undefined ? [[field.key, field.default]] : [],
-    ),
-  ) as FormAnswer
+/** 官方 providerFormDefaults 同款：按 when 条件把 hidden 字段的默认值并入答案 */
+export function providerFormDefaults(method: ProviderConnectMethod | undefined): FormAnswer {
+  const answer: FormAnswer = {}
+  for (const field of method?.form ?? []) {
+    if (field.type === 'external' || !field.hidden || field.default === undefined) continue
+
+    const active = (field.when ?? []).every(condition => {
+      const actual = answer[condition.key]
+      if (actual === undefined) return false
+      const equal = Array.isArray(actual)
+        ? actual.some(item => item === condition.value)
+        : actual === condition.value
+      return condition.op === 'eq' ? equal : !equal
+    })
+    if (active) answer[field.key] = field.default as FormAnswer[string]
+  }
+  return answer
 }
 
 export interface ProviderConnectionControllerOptions {
@@ -112,10 +124,11 @@ export function useProviderConnectionController(options: ProviderConnectionContr
     }
   }, [options.provider, options.directory, options.serverId])
 
-  // methods：key/oauth 过滤；一个都没有时退化为单个「API key」方法（官方同款）
+  // methods：key/oauth/external 过滤；一个都没有时退化为单个「API key」方法（官方同款）
   const methods = useMemo<ProviderConnectMethod[]>(() => {
     const values = integration?.methods.filter(
-      (method): method is ProviderConnectMethod => method.type === 'key' || method.type === 'oauth',
+      (method): method is ProviderConnectMethod =>
+        method.type === 'key' || method.type === 'oauth' || method.type === 'external',
     )
     if (values?.length) return [...values]
     return [{ type: 'key', label: t('settings:providerConnect.method.apiKey') }]
@@ -214,17 +227,38 @@ export function useProviderConnectionController(options: ProviderConnectionContr
         setState('form')
         return
       }
-      const merged = { ...hiddenDefaults(selected), ...answer }
+      const merged = { ...providerFormDefaults(selected), ...answer }
       if (selected.type === 'key') {
         setFormAnswer(Object.keys(merged).length ? merged : undefined)
         return
       }
-      if (selected.type !== 'oauth') return
       if (selected.form?.some(field => field.type !== 'string')) {
         setState('error')
         setError(t('settings:providerConnect.unsupportedForm'))
         return
       }
+      if (selected.type === 'external') {
+        setState('pending')
+        const result = await connectIntegrationExternal(
+          providerRef.current,
+          selected.id,
+          Object.keys(merged).length ? merged : undefined,
+          directoryRef.current,
+          serverIdRef.current,
+        ).then(
+          () => ({ ok: true as const }),
+          (err: unknown) => ({ ok: false as const, error: err }),
+        )
+        if (pollingRef.current.disposed || generation !== pollingRef.current.generation) return
+        if (!result.ok) {
+          setState('error')
+          setError(result.error instanceof Error ? result.error.message : String(result.error))
+          return
+        }
+        await finish()
+        return
+      }
+      if (selected.type !== 'oauth') return
       setState('pending')
       const result = await connectIntegrationOauth(
         providerRef.current,

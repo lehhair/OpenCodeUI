@@ -307,3 +307,40 @@ describe('LayoutStore file preview workspace scoping', () => {
     expect(tab?.previewActive?.at(-1)).toMatchObject({ path: 'a1.ts', directory: '/repo-a' })
   })
 })
+
+describe('布局备份完整性', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    layoutStore.setTerminalCopyOnSelect(false)
+    layoutStore.setTerminalRightClickPaste(false)
+    localStorage.clear()
+  })
+
+  it('备份 / 恢复保留终端复制与右键粘贴偏好', () => {
+    layoutStore.setTerminalCopyOnSelect(true)
+    layoutStore.setTerminalRightClickPaste(true)
+
+    const backup = exportLayoutBackup()
+    expect(backup.terminalCopyOnSelect).toBe(true)
+    expect(backup.terminalRightClickPaste).toBe(true)
+
+    localStorage.clear()
+    importLayoutBackup(backup)
+    const restored = new LayoutStore()
+    expect(restored.getState().terminalCopyOnSelect).toBe(true)
+    expect(restored.getState().terminalRightClickPaste).toBe(true)
+  })
+
+  it('旧备份缺少终端偏好时回落到默认关闭', () => {
+    layoutStore.setTerminalCopyOnSelect(true)
+    layoutStore.setTerminalRightClickPaste(true)
+
+    importLayoutBackup({})
+    const restored = new LayoutStore()
+    expect(restored.getState().terminalCopyOnSelect).toBe(false)
+    expect(restored.getState().terminalRightClickPaste).toBe(false)
+  })
+})

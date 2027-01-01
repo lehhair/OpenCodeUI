@@ -2,8 +2,7 @@
   "showLess": "Show less",
   "showAll": "Show all",
   "showMore": "Show more",
-  "hideSystemContext": "Hide",
-  "showSystemContext": "Show system context ({{count}})",
+  "interrupted": "Interrupted",
   "undoFromHere": "Undo from here",
   "forkFromHere": "Fork from here",
   "forkingFromHere": "Forking...",
@@ -12,7 +11,6 @@
   "processing": "Processing...",
   "processingWithDuration": "Working for {{duration}}",
   "tokens": "tokens",
-  "tokensK": "{{count}}k tokens",
   "defaultRenderer": {
     "input": "Input",
     "error": "Error",
@@ -111,10 +109,6 @@
     "moreActions_one": "And {{count}} more action",
     "moreActions_other": "And {{count}} more actions"
   },
-  "todo": {
-    "tasks": "Tasks",
-    "completedCount": "{{completed}}/{{total}}"
-  },
   "task": {
     "subtask": "Subtask",
     "result": "Result",
@@ -156,14 +150,6 @@
     "instructionsUpdatedDetail": "Instructions updated · {{sources}}",
     "restart": "Continuing after restart",
     "compactionQueued": "Session compaction queued"
-  },
-  "subtask": {
-    "running": "Running",
-    "done": "Done",
-    "error": "Error",
-    "enter": "Enter",
-    "task": "Task",
-    "viewFullSession": "View full session"
   },
   "stepFinish": {
     "inputTokens": "Input: {{input}}",

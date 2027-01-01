@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // ============================================
 // 附件上传（Issue #182）
 //
-// `fs.write` 是 experimental 且不受 location 限制：附件上传是它唯一的新
+// `experimental.file.write`（原 `fs.write`）不受 location 限制：附件上传是它唯一的新
 // 业务调用点，因此路径拼装、tmp 目录缓存、文件名清洗、uuid 兜底都在
 // api/file.ts 收口，这里逐条锁住行为。
 // ============================================
@@ -19,7 +19,8 @@ const listMock = vi.fn(async (_input: unknown) => ({ data: [] as Array<{ path: s
 
 vi.mock('./sdk', () => ({
   getSDKClient: () => ({
-    file: { write: writeMock, list: listMock },
+    file: { list: listMock },
+    experimental: { file: { write: writeMock } },
     server: { info: infoMock },
   }),
 }))

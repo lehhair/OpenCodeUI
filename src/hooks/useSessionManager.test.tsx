@@ -82,6 +82,86 @@ describe('useSessionManager', () => {
     expect(messageStoreMock.setLoadError).toHaveBeenCalledWith(
       'missing-session',
       expect.objectContaining({ type: 'APIError' }),
+      undefined,
+    )
+  })
+
+  it('目录缺失的 404 记录缺失目录用于恢复，不把会话当成已不存在', async () => {
+    const onSessionMissing = vi.fn()
+    const locationError = Object.assign(new Error('Location not found'), {
+      _tag: 'LocationNotFoundError',
+      name: 'LocationNotFoundError',
+      location: { directory: '/missing-folder' },
+    })
+    getSessionMock.mockRejectedValue(locationError)
+    getSessionMessagesPageMock.mockRejectedValue(locationError)
+
+    renderHook(() =>
+      useSessionManager({
+        sessionId: 'missing-location-session',
+        directory: '/missing-folder',
+        onSessionMissing,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(messageStoreMock.setLoadError).toHaveBeenCalledWith(
+        'missing-location-session',
+        expect.objectContaining({ type: 'APIError', message: 'Location not found' }),
+        '/missing-folder',
+      )
+    })
+    expect(onSessionMissing).not.toHaveBeenCalled()
+  })
+
+  it('session.get 报目录缺失而消息列表成功时，仍按目录缺失处理', async () => {
+    const onSessionMissing = vi.fn()
+    const locationError = Object.assign(new Error('Location not found'), {
+      _tag: 'LocationNotFoundError',
+      location: { directory: '/missing-folder' },
+    })
+    getSessionMock.mockRejectedValue(locationError)
+    getSessionMessagesPageMock.mockResolvedValue({ messages: [], nextCursor: null })
+
+    renderHook(() =>
+      useSessionManager({
+        sessionId: 'stale-location-session',
+        directory: '/missing-folder',
+        onSessionMissing,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(messageStoreMock.setLoadError).toHaveBeenCalledWith(
+        'stale-location-session',
+        expect.objectContaining({ type: 'APIError' }),
+        '/missing-folder',
+      )
+    })
+    expect(messageStoreMock.setMessages).not.toHaveBeenCalled()
+    expect(onSessionMissing).not.toHaveBeenCalled()
+  })
+
+  it('强制重载可显式指定新目录：session.get 失败时仍用新目录回填', async () => {
+    getSessionMock.mockRejectedValue(new Error('transient session.get failure'))
+    getSessionMessagesPageMock.mockResolvedValue({ messages: [], nextCursor: null })
+
+    const { result } = renderHook(() =>
+      useSessionManager({ sessionId: 'local::session-1', directory: '/old-missing' }),
+    )
+
+    await waitFor(() => {
+      expect(messageStoreMock.setMessages).toHaveBeenCalled()
+    })
+    messageStoreMock.setMessages.mockClear()
+
+    await result.current.loadSession('local::session-1', { force: true, directory: '/new-dir' })
+
+    expect(getSessionMock).toHaveBeenLastCalledWith('local::session-1', '/new-dir', 'local')
+    expect(messageStoreMock.setMessages).toHaveBeenCalledWith(
+      'local::session-1',
+      [],
+      expect.objectContaining({ directory: '/new-dir' }),
     )
   })
 

@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ActiveSessionEntry } from '../../../store/activeSessionStore'
 import type { ApiSession } from '../../../api'
 import { startInternalDrag } from '../../../lib/internalDragCore'
 import { splitSessionKey } from '../../../utils/sessionKey'
+import { StopIcon } from '../../../components/Icons'
 
 interface ActiveSessionItemProps {
   entry: ActiveSessionEntry
@@ -10,9 +12,11 @@ interface ActiveSessionItemProps {
   resolvedSession?: ApiSession
   isSelected: boolean
   onSelect: (session: ApiSession) => void
+  /** 运行中的子代理可直接停止，不必先打开会话 */
+  onStop?: (entry: ActiveSessionEntry) => Promise<void> | void
 }
 
-export function ActiveSessionItem({ entry, resolvedSession, isSelected, onSelect }: ActiveSessionItemProps) {
+export function ActiveSessionItem({ entry, resolvedSession, isSelected, onSelect, onStop }: ActiveSessionItemProps) {
   const { t } = useTranslation(['chat', 'common'])
   const isRetry = entry.status.type === 'retry'
   const pending = entry.pendingAction
@@ -20,6 +24,23 @@ export function ActiveSessionItem({ entry, resolvedSession, isSelected, onSelect
   const displayTitle = resolvedSession?.title || entry.title || entry.sessionId.slice(0, 12) + '...'
   // 目录优先从 resolvedSession 取
   const directory = resolvedSession?.location?.directory || entry.directory
+  const canStop =
+    !!onStop &&
+    !!resolvedSession?.parentID &&
+    !entry.backgroundOnly &&
+    (entry.status.type === 'busy' || entry.status.type === 'retry')
+  const [stopping, setStopping] = useState(false)
+
+  const handleStop = async (event: React.MouseEvent) => {
+    event.stopPropagation()
+    if (!onStop || stopping) return
+    setStopping(true)
+    try {
+      await onStop(entry)
+    } finally {
+      setStopping(false)
+    }
+  }
 
   // 状态显示：backgroundOnly（仅后台 shell 活跃）> permission > question > retry > working
   const statusConfig = entry.backgroundOnly
@@ -111,6 +132,19 @@ export function ActiveSessionItem({ entry, resolvedSession, isSelected, onSelect
           )}
         </div>
       </div>
+      {canStop && (
+        <button
+          type="button"
+          aria-label={t('activeSession.stopSubagent')}
+          title={t('activeSession.stopSubagent')}
+          disabled={stopping}
+          onPointerDown={e => e.stopPropagation()}
+          onClick={handleStop}
+          className="shrink-0 self-center p-1 rounded-md text-text-500 hover:text-danger-100 hover:bg-danger-bg transition-all opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(any-pointer:coarse)]:opacity-100 disabled:opacity-40"
+        >
+          <StopIcon size={10} />
+        </button>
+      )}
     </div>
   )
 }

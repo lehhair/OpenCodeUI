@@ -4,6 +4,7 @@
 // 对应官方 packages/app/src/providers/connect/：
 //   - integration.list/get   → provider 目录与连接状态
 //   - integration.connect.key → API key 连接
+//   - integration.connect.external → 外部凭据连接（gcloud / Azure CLI / AWS profile 等）
 //   - integration.oauth.connect/status/complete/cancel → OAuth 授权流
 //     （connect 拿授权 URL 拉起浏览器 → status 轮询 → complete/failed/expired）
 //   - integration.wellknown.add → models.dev 知名 provider 一键添加
@@ -50,7 +51,7 @@ export async function getIntegration(
 /** models.dev 知名 provider 一键添加（官方 integration.wellknown.add，入参是 url） */
 export async function addWellknownIntegration(url: string, directory?: string, serverId?: string): Promise<void> {
   const sdk = getSDKClient(serverId)
-  await sdk.integration.wellknown.add({ url, location: locationParam(directory, serverId) })
+  await sdk.experimental.integration.wellknown.add({ url, location: locationParam(directory, serverId) })
 }
 
 /** API key 连接（官方 connect.key：answer 为表单补充答案） */
@@ -66,6 +67,28 @@ export async function connectIntegrationKey(
     integrationID,
     key,
     ...(answer ? { answer } : {}),
+    location: locationParam(directory, serverId),
+  })
+}
+
+/**
+ * 外部凭据连接（SDK 2.0.26 的 `integration.connect.external`）。
+ *
+ * 凭据由本机的 gcloud / Azure CLI / AWS profile 等提供；这里只上报所选方法
+ * 与表单答案（如 project、location、profile），由服务端保存为 external 凭据。
+ */
+export async function connectIntegrationExternal(
+  integrationID: string,
+  methodID: string,
+  answer?: FormAnswer,
+  directory?: string,
+  serverId?: string,
+): Promise<void> {
+  const sdk = getSDKClient(serverId)
+  await sdk.integration.connect.external({
+    integrationID,
+    methodID,
+    ...(answer && Object.keys(answer).length ? { answer } : {}),
     location: locationParam(directory, serverId),
   })
 }

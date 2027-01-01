@@ -1,15 +1,21 @@
 # OpenCode v1 → v2 API Map
 
-Migration reference for `src/api/*.ts`. Every v2 declaration below was extracted from the
+Migration reference for `src/api/*.ts`. Baseline v2 declarations below were extracted from the
 installed `@opencode/client@2.0.21` package with `node node_modules/v2-types.mjs <TypeName>`;
 every v1 declaration from `@opencode-ai/sdk@1.16.0`. Nothing here is inferred.
+
+The app now depends on `@opencode/client@~2.7.0`, the client generation used by the rewritten
+official `dev` UI. The tables start from the 2.0.21 baseline and mark API additions that landed
+in 2.0.26 with that version. In 2.7, many newer surfaces live under `experimental.*` and the
+older top-level methods are deprecated aliases. The 2.7 namespace notes below list the paths
+this app uses; check them before adding calls.
 
 ## Sources
 
 | Role | Path |
 | --- | --- |
-| v2 client surface (250 lines) | `node_modules/@opencode/client/dist/promise/client.d.ts` |
-| v2 generated types (~256 KB) | `node_modules/@opencode/client/dist/promise/generated/types.d.ts` |
+| v2 client surface | `node_modules/@opencode/client/dist/promise/client.d.ts` |
+| v2 generated types | `node_modules/@opencode/client/dist/promise/generated/types.d.ts` |
 | v2 shared event stream | `node_modules/@opencode/client/dist/shared-events.d.ts` |
 | v2 RPC escape hatch | `node_modules/@opencode/client/dist/promise/rpc.d.ts` |
 | v1 SDK, for mapping | `node_modules/@opencode-ai/sdk/dist/gen/sdk.gen.d.ts` |
@@ -17,6 +23,35 @@ every v1 declaration from `@opencode-ai/sdk@1.16.0`. Nothing here is inferred.
 
 > **Naming trap.** `@opencode-ai/sdk/dist/v2/*` is the **v1 SDK's own v2-preview** path, not
 > OpenCode v2. The real v2 client is `@opencode/client`. Both are installed here.
+
+### 2.7 namespace notes (current)
+
+`@opencode/client@2.7.0` keeps its pre-2.7 top-level methods as deprecated aliases
+("Removed in the next minor") and points to `experimental.*`. `src/api` now calls the new
+paths for everything it uses:
+
+| Operation | 2.7 path used by `src/api` |
+| --- | --- |
+| Wait for a session to go idle | `sdk.experimental.session.wait` |
+| Export / import a session | `sdk.experimental.session.export` / `.import` |
+| Add a well-known integration | `sdk.experimental.integration.wellknown.add` |
+| Add / remove / connect / disconnect MCP | `sdk.experimental.mcp.*` |
+| Write a file | `sdk.experimental.file.write` |
+| Update config | `sdk.experimental.config.update` |
+
+In 2.7 these top-level aliases are literally assigned to the `experimental.*` operations
+(seen in the compiled client), so moving to the new paths does not change a wire endpoint.
+The same endpoint paths were already used by the 2.0.32 client.
+
+`sdk.session.generate` is unaffected: it is the stable in-session answer generation, not
+`experimental.generate.*`. `withMediaRefs` is opt-in; this app does not wrap its client, so
+stored media keeps arriving inline.
+
+Message-level migration for 2.7 (applied in `src/store/messageStore.ts`): assistant, reasoning,
+tool, and compaction payloads may carry `native` where older generations exposed `providerState`,
+`resultState`, `providerContext`, or `recent`. Compaction messages no longer carry `recent` or
+`providerContext`; the provider-compaction label is shown for
+`status === "completed" && message.native?.messages`.
 
 ### Reading the generated input types
 
@@ -31,13 +66,12 @@ export type SessionGetInput = {
 The literal after the property name is the whole struct; `["prop"]` selects one field.
 **Collapsed** lines below give the real shape.
 
-### Repo state at time of writing
+### Migration status
 
-The migration is **in progress and currently broken**. `src/api/sdk.ts` already builds a v2
-client via `OpenCode.make`, but 18 modules still `import { unwrap } from './sdk'` while
-`sdk.ts` **does not export `unwrap`** (grep for `export function unwrap` across `src/` returns
-nothing). `npm run typecheck` cannot pass until that is reconciled. The tables below map the
-**v1 calls listed in the task**, which are what those stale modules still invoke.
+The v1 → v2 migration is complete: `src/api` calls `@opencode/client` directly and
+`npm run typecheck` passes. The tables below preserve the v1 → v2 mapping captured at the
+2.0.21 baseline (plus the noted 2.0.26 additions). They are not a changelog of every 2.x
+addition; check the installed declarations for paths added after 2.7.0.
 
 ---
 
@@ -64,7 +98,7 @@ namespace) · **reshaped** (same operation, different I/O) · **REMOVED**.
 | `sdk.global.config.get()` | `sdk.config.get()` | moved + reshaped | Global vs per-directory split is gone: one `config.get` returns every config layer. Returns `Array<ConfigEntry>`, not a flat `Config`. |
 | `sdk.config.get({directory})` | `sdk.config.get({location:{directory}})` | reshaped | Same method; input nests `directory` under `location`, output is `Array<ConfigEntry>`. |
 | `sdk.global.config.update({config})` | — | REMOVED | **No general config writer exists in v2.** |
-| `sdk.config.update({directory, config})` | `sdk.config.update({shell})` | REMOVED (as a general writer) | The only surviving writable field is `shell`. `ConfigUpdateInput = {shell: string \| null}` → `void`. Arbitrary config patch/write must move out of the API layer. |
+| `sdk.config.update({directory, config})` | `sdk.experimental.config.update({...})` | REMOVED (as a general writer) | The 2.7 input accepts `shell`, per-agent `model`, and `experimental.mcp_apps`; our wrapper writes only `shell`. No location or arbitrary config patch. Top-level `config.update` is a deprecated alias. |
 | `sdk.config.providers({directory})` | `sdk.provider.list({location?})` | moved + reshaped | → `ProviderListOutput = {location, data: ProviderInfo[]}`. Model data is now separate: `sdk.model.list()` → `{location, data: ModelInfo[]}` and `sdk.model.default()` → `{location, data: ModelInfo \| null}`. |
 | — | `sdk.config.shells()` | new | `ConfigShellOption[] = {path, name, acceptable}[]`. |
 | — | `ConfigUpdated` event (`"config.updated"`) | new | Payload is `data: {}` — a bare invalidation signal; re-fetch to learn what changed. |
@@ -88,7 +122,7 @@ const effective = entries
 | --- | --- | --- | --- |
 | `sdk.project.current({directory})` | `sdk.location.get({location:{directory}})` | moved | v2 has **no** "current project" method. Derive it: `LocationPublicInfo.project = {id, directory, canonical}`. |
 | `sdk.project.list({directory})` | `sdk.project.list()` | reshaped | **Takes no arguments** — lists all known projects globally. Returns `Project[]` (a **bare array**, not `{location, data}`). |
-| `sdk.project.initGit({directory})` | — | REMOVED | No equivalent. Project registration happens implicitly through locations. |
+| `sdk.project.initGit({directory})` | `sdk.vcs.init({location:{directory}, provider:'git'})` | moved | Added in client 2.0.26. No project-level equivalent; project registration still happens implicitly through locations. |
 | `sdk.project.update({projectID, ...})` | `sdk.project.update({projectID, canonical?, name?, icon?, commands?})` | same | Returns `Project`. v1's arbitrary extra fields are gone; only those four are writable. |
 | `sdk.path.get()` | — | REMOVED | `path` namespace is gone. Directory info comes from `location.get()` / `LocationPublicRef`. |
 
@@ -99,7 +133,7 @@ const effective = entries
 | `sdk.session.status({directory})` | `sdk.session.active()` | renamed + reshaped | Returns `{[sessionID]: SessionActive}`, i.e. **all sessions at once**, where `SessionActive = {type:"running"}`. v1 returned a rich per-session status map. Live updates: `SessionStatusUpdated` (`"session.status"`) + `SessionIdle`. Full `SessionStatus` union (`idle`/`retry`/`busy`) rides on the event, not on `active()`. |
 | `sdk.session.list({directory,roots,start,search,limit})` | `sdk.session.list({limit?, order?, search?, parentID?, directory?, project?, subpath?, cursor?})` | reshaped | Returns `SessionsResponse = {data: SessionInfo[], cursor:{previous?, next?}}`, not a bare array. `roots` is gone → use `parentID: null`. `start` is gone → use `cursor`. |
 | `sdk.session.get({sessionID,directory})` | `sdk.session.get({sessionID})` | same | `directory` is no longer a parameter (location is implicit/global). Returns `SessionInfo`. |
-| `sdk.session.create({directory,title,parentID})` | `sdk.session.create({title?, agent?, model?, location?, metadata?, permissions?})` | reshaped | **`parentID` is NOT an input.** Sub-session creation goes through `session.fork` or is driven by the server. `directory` → `location: {directory}`. |
+| `sdk.session.create({directory,title,parentID})` | `sdk.session.create({id?, parentID?, title?, agent?, model?, location?, metadata?, permissions?})` | reshaped | `parentID` is accepted since client 2.0.26 (direct sub-session creation is still usually driven by the server or `session.fork`). `directory` → `location: {directory}`. |
 | `sdk.session.update({sessionID,directory,...})` | `sdk.session.update({sessionID, title?, metadata?, permissions?})` | same | Returns `void`. Only title/metadata/permissions are writable. |
 | `sdk.session.delete({sessionID,directory})` | `sdk.session.remove({sessionID})` | renamed | `delete` → `remove` (JS reserved word). Returns `void`. |
 | `sdk.session.abort({sessionID,directory})` | `sdk.session.interrupt({sessionID, resume?})` | renamed + reshaped | Returns `SessionInterruptResponse = {interrupted: boolean}`. |
@@ -112,8 +146,8 @@ const effective = entries
 | `sdk.session.revert({sessionID,directory,messageID,partID})` | `sdk.session.revert.stage({sessionID, messageID, files?})` | moved | Returns `SessionRevert = {messageID, partID?, snapshot?, files?: FileDiffInfo[]}`. |
 | `sdk.session.unrevert({sessionID,directory})` | `sdk.session.revert.clear({sessionID})` | moved | "Unrevert" == discard the staged revert. Returns `void`. |
 | — | `sdk.session.revert.commit({sessionID})` | new | Third member of the split. |
-| `sdk.session.share()` | `sdk.session.export({sessionID, sanitize?})` | renamed + reshaped | Returns `SessionTransferData = {info: SessionInfo, messages: SessionMessageInfo[]}`. There is **no share URL** — the UI must handle the transfer payload itself. `share` survives only as a config value (`"manual" \| "auto" \| "disabled"`) and as a TUI command literal. |
-| `sdk.session.unshare()` | `sdk.session.import({info, messages})` | renamed + reshaped | No inverse-share exists; `import` is the inverse *operation*, not a share toggle. |
+| `sdk.session.share()` | `sdk.experimental.session.export({sessionID, sanitize?})` | renamed + reshaped | Returns `SessionTransferData = {info: SessionInfo, messages: SessionMessageInfo[]}`. There is **no share URL** — the UI must handle the transfer payload itself. `share` survives only as a config value (`"manual" \| "auto" \| "disabled"`) and as a TUI command literal. |
+| `sdk.session.unshare()` | `sdk.experimental.session.import({info, messages})` | renamed + reshaped | No inverse-share exists; `import` is the inverse *operation*, not a share toggle. |
 
 ### Session — driving & new families
 
@@ -123,11 +157,11 @@ const effective = entries
 | `sdk.session.promptAsync(...)` | `sdk.session.prompt(...)` | subsumed | v2 `prompt` already enqueues and returns immediately. Branch on `delivery: "steer" \| "queue"` instead. |
 | `sdk.session.command(...)` | `sdk.session.command({sessionID, name, text, files?, agents?, skills?, delivery?})` | reshaped | Returns `void`. `parts` → `text` + attachment arrays, same as `prompt`. |
 | `sdk.session.shell(...)` | `sdk.session.shell({sessionID, command, id?})` | reshaped | Returns `void`. v1 returned `{info, parts}` and accepted `agent`/`model`/`messageID`; v2 takes only an optional client-side `id`. |
-| — | `sdk.session.synthetic/skill/wait/background/context/move/view/environment/generate/log` | new | New verbs the UI may want to adopt. |
+| — | `sdk.session.synthetic/background/context/move/view/environment/generate`; `sdk.experimental.session.skill/wait/log` | new | New verbs the UI may want to adopt; 2.7 separates the experimental ones. |
 | — | `sdk.session.message.get({sessionID, messageID})` | new | v1 `session.message()`; now nested one level deeper. |
 | — | `sdk.session.inbox.list/cancel/update` | new | Inspect and manage the delivery queue. |
-| — | `sdk.session.instructions.entry.list/put/remove` | new | Per-session instruction entries. |
-| — | `sdk.session.active/stats/import/export` | new | `stats` → `SessionStatsInfo` (range/tokens/cost/tools/models). |
+| — | `sdk.experimental.session.instructions.entry.list/put/remove` | new | Per-session instruction entries. |
+| — | `sdk.session.active`; `sdk.experimental.session.stats/import/export` | new | `stats` → `SessionStatsInfo` (range/tokens/cost/tools/models). |
 
 ### Files, find, VCS
 
@@ -139,7 +173,7 @@ const effective = entries
 | `sdk.find.files({query,directory,type,limit})` | `sdk.file.find({query, type?, limit?, location?})` | moved + reshaped | `find` namespace is gone. Returns `{location, data: FileSystemEntry[]}` — **objects, not the `string[]` v1 returned**. Map with `data.map(e => e.path)`. |
 | `sdk.find.symbols({query,directory})` | — | **REMOVED** | See Q1. |
 | `sdk.find.text({pattern,directory})` | — | **REMOVED** | See Q1. |
-| — | `sdk.file.write({path, payload: Uint8Array, location?})` | new | → `{location, data: FileSystemWrite}`; `FileSystemWrite = {path}`. |
+| — | `sdk.experimental.file.write({path, payload: Uint8Array, location?})` | new | → `{location, data: FileSystemWrite}`; `FileSystemWrite = {path}`. Top-level `file.write` is a deprecated alias. |
 | `sdk.vcs.get()` | `sdk.vcs.get({location?})` | same | → `{location, data: VcsInfo}`; `VcsInfo = {provider?, branch: {current?, default?}}`. |
 | `sdk.vcs.diff(...)` | `sdk.vcs.diff({mode, base?, context?, location?})` | reshaped | `mode` is **required**: `"working" \| "branch" \| "committed"`. Returns `{location, data: FileDiffInfo[]}`. |
 | `sdk.vcs.status(...)` | `sdk.vcs.status({location?})` | moved from `file.status` | → `{location, data: VcsFileStatus[]}`. |
@@ -171,12 +205,12 @@ const effective = entries
 | v1 call | v2 equivalent | status | notes |
 | --- | --- | --- | --- |
 | `sdk.mcp.status()` | `sdk.mcp.list({location?})` | renamed + reshaped | → `{location, data: McpServer[]}`; `McpServer = {name, status, integrationID?}` where status is a 5-member union (`connected`/`pending`/`disabled`/`failed`/`needsAuth`). |
-| `sdk.mcp.add(name, config)` | `sdk.mcp.add({server, config, location?})` | reshaped | `name` → `server`. Config is a `local` \| `remote` discriminated union. Returns `void`. |
-| `sdk.mcp.connect(name)` | `sdk.mcp.connect({server, location?})` | reshaped | `name` → `server`. |
-| `sdk.mcp.disconnect(name)` | `sdk.mcp.disconnect({server, location?})` | reshaped | `name` → `server`. |
+| `sdk.mcp.add(name, config)` | `sdk.experimental.mcp.add({server, config, location?})` | reshaped | `name` → `server`. Config is a `local` \| `remote` discriminated union. Returns `void`. |
+| `sdk.mcp.connect(name)` | `sdk.experimental.mcp.connect({server, location?})` | reshaped | `name` → `server`. |
+| `sdk.mcp.disconnect(name)` | `sdk.experimental.mcp.disconnect({server, location?})` | reshaped | `name` → `server`. |
 | `sdk.mcp.auth.start/remove/callback/authenticate` | `sdk.integration.*` / `sdk.credential.*` | moved | MCP OAuth moved into the integration/credential model: `integration.oauth.connect/status/complete/cancel`, `integration.connect.key`, `credential.list/create/update/activate/remove`. |
 | `sdk.experimental.resource.list()` | `sdk.mcp.resource.catalog({location?})` | moved | → `McpResourceCatalog` (`{resources, templates}`). |
-| — | `sdk.mcp.remove({server, location?})` | new | Delete an MCP server. |
+| — | `sdk.experimental.mcp.remove({server, location?})` | new | Delete an MCP server. |
 
 ### PTY / shell
 
@@ -216,7 +250,7 @@ const effective = entries
 | `sdk.tui.*` (`appendPrompt`, `openHelp`, `openSessions`, `openThemes`, `openModels`, `submitPrompt`, `clearPrompt`, `executeCommand`, `showToast`, `publish`, `controlNext`, `controlResponse`) | — | **REMOVED as methods** | v2 has **no `tui` namespace**. The TUI now *receives* four events instead: `TuiPromptAppend`, `TuiCommandExecute`, `TuiToastShow`, `TuiSessionSelect` (`"tui.*"`). A web UI cannot command a TUI in v2. |
 | — | `sdk.plugin.list/check/update` | new | |
 | — | `sdk.websearch.providers/query` | new | |
-| — | `sdk.migration.v1.status()` | new | Reports v1→v2 migration state. |
+| — | `sdk.experimental.migration.v1.status()` | new | Reports v1→v2 migration state. |
 | — | `sdk.debug.location.list/evict` | new | List/evict loaded location servers. |
 
 ---
@@ -324,19 +358,24 @@ export type ConfigEntry =
 (later wins). `type: "directory"` entries carry no values and are only markers of scanned
 directories. See the helper in §1.
 
-**`config.update` exists but is not a general writer.** Its entire input is:
+**`config.update` exists but is not a general writer.** 2.7 exposes it as
+`experimental.config.update` (the top-level alias is deprecated). Its 2.7 input is:
 
 ```ts
-export type ConfigUpdateInput = { readonly shell: string | null };
-export type ConfigUpdateOutput = void;
+export type ExperimentalConfigUpdateInput = {
+  readonly shell?: string | null;
+  readonly agents?: { readonly [agent: string]: { readonly model?: string | null } };
+  readonly experimental?: { readonly mcp_apps?: boolean | null };
+};
+export type ExperimentalConfigUpdateOutput = void;
 ```
 
-So the only programmatically writable config field in v2 is `shell`. **There is no global
-config write** — `global.config.update` does not exist, and `config.update` accepts no
-`config` object and no location. Arbitrary config editing (the settings/config editor UI) has
-no v2 API path and must be re-planned (file write via `file.write`, or dropped). Read the
-current value with `config.get()` and react to the `ConfigUpdated` (`"config.updated"`)
-event.
+So the programmatically writable config fields in 2.7 are `shell`, per-agent `model`, and
+`experimental.mcp_apps`. **There is still no general config write and no location input** —
+`global.config.update` does not exist, and `config.update` accepts no `config` object.
+Arbitrary config editing (the settings/config editor UI) has no direct v2 API path and must
+use file writes (`experimental.file.write`) or be dropped. Read the current value with
+`config.get()` and react to the `ConfigUpdated` (`"config.updated"`) event.
 
 ### Q5 — Health / version
 
@@ -364,7 +403,7 @@ resolution as online). `urls` is new and useful for multi-server UI.
 - `project.update({projectID, canonical?, name?, icon?, commands?})` → `Project`.
 - **There is no "current project" method.** The UI must derive it:
   `sdk.location.get()` → `LocationPublicInfo = {directory, project: {id, directory, canonical}}`.
-- **`initGit` is gone** with no replacement.
+- **`project.initGit` is gone.** Client 2.0.26 adds `sdk.vcs.init({ location, provider: 'git' })` for repository initialization.
 
 ### Q7 — Skill / command / agent envelopes
 
@@ -529,7 +568,7 @@ Treat the todo panel as a **derived view over the message stream**, not an API r
   the config keys `lsp?` and `formatter?` remain (both `boolean | {[name]: {...}}`). No
   runtime status endpoint.
 - **`tool.ids()` / `tool.list()`:** no `tool` namespace. Tool schemas are not exposed.
-- **`session.share()` / `session.unshare()`:** replaced by `session.export` / `session.import`
+- **`session.share()` / `session.unshare()`:** replaced by `experimental.session.export` / `experimental.session.import`
   (see §1). There is no share URL anymore.
 - **`tui.*`:** no namespace; only inbound `TuiPromptAppend` / `TuiCommandExecute` /
   `TuiToastShow` / `TuiSessionSelect` events.
@@ -556,8 +595,12 @@ export type LocationPublicInfo = {
 ```ts
 export type ConfigGetInput   = { readonly location?: { directory?: string } };
 export type ConfigGetOutput  = Array<ConfigEntry>;
-export type ConfigUpdateInput = { readonly shell: string | null };
-export type ConfigUpdateOutput = void;
+export type ExperimentalConfigUpdateInput = {
+    readonly shell?: string | null;
+    readonly agents?: { readonly [agent: string]: { readonly model?: string | null } };
+    readonly experimental?: { readonly mcp_apps?: boolean | null };
+};
+export type ExperimentalConfigUpdateOutput = void;
 export type ConfigShellsOutput = Array<ConfigShellOption>;
 export type ConfigShellOption = { path: string; name: string; acceptable: boolean };
 
@@ -1358,7 +1401,7 @@ a hard-coded built-in tool list.
 `src/features/chat/ShareDialog.tsx:34` reads `updatedSession.share?.url`, and
 `src/hooks/useSessionManager.ts:167,209,224` map `sessionInfo?.share?.url`. **`SessionInfo`
 has no `share` field in v2**, and `session.share`/`unshare` are gone. The replacement,
-`session.export`, returns `SessionTransferData` (`{info, messages}`) — a data payload, not a
+`experimental.session.export`, returns `SessionTransferData` (`{info, messages}`) — a data payload, not a
 URL. The share-URL UI must be removed or reworked to publish/hand off the transfer payload.
 The config `share?: "manual" | "auto" | "disabled"` key still exists and is still editable in
 `configEditorSections.tsx:67` / validated in `configEditorValidation.ts:30`, so the *setting*
@@ -1418,8 +1461,9 @@ Also, `permission.list` now requires `sessionID`; the location-wide list moved t
   `health.version` is safe — `ServerInfo.version` exists.
 - **`sdk.global.dispose()` / `sdk.instance.dispose({directory})`** — no direct replacement;
   use `location.reload()` for the current location.
-- **`sdk.project.current()` / `initGit`** (`src/api/client.ts:118,134`) — gone; derive the
-  current project from `location.get().project`, and drop the git-init affordance.
+- **`sdk.project.current()` / `project.initGit`** (`src/api/client.ts:118,134`) — gone; derive the
+  current project from `location.get().project`. Repository initialization moved to
+  `sdk.vcs.init({ location, provider: 'git' })` in client 2.0.26.
 - **`sdk.path.get()`** (`src/api/client.ts:164`) — gone; take the directory from
   `location.get()`.
 - **Config write** (`src/api/config.ts:29,38`) — the general config writer is gone; only

@@ -42,6 +42,7 @@ import type { NotificationEntry } from '../../../store/notificationStore'
 import {
   updateSession,
   deleteSession as apiDeleteSession,
+  abortSession,
   getSession,
   type ApiSession,
 } from '../../../api'
@@ -881,6 +882,15 @@ export function SidePanel({
     [multiServerConfig.enabled, addDirectory, onSelectSession, onCloseMobile, keepSidebarGlobalOnSessionOpen],
   )
 
+  const handleStopActive = useCallback(async (entry: ActiveSessionEntry) => {
+    const { serverId, sessionId } = splitSessionKey(entry.sessionId)
+    try {
+      await abortSession(sessionId, entry.directory, serverId)
+    } catch (e) {
+      uiErrorHandler('stop session', e)
+    }
+  }, [])
+
   const renderActiveSessionNode = useCallback(
     function renderActiveSessionNode(entry: (typeof busySessions)[number], level = 0): ReactNode {
       // entry.sessionId 是复合 key（serverId::sessionId），解析出服务器与原始 id
@@ -899,6 +909,7 @@ export function SidePanel({
             entry={entry}
             resolvedSession={resolvedSession}
             isSelected={entry.sessionId === selectedSessionId}
+            onStop={handleStopActive}
             onSelect={session =>
               handleSelectActive({ ...session, serverId } as ApiSession & { serverId?: string })
             }
@@ -909,7 +920,7 @@ export function SidePanel({
         </div>
       )
     },
-    [activeSessionTree.childrenByParent, handleSelectActive, selectedSessionId, sessionLookup],
+    [activeSessionTree.childrenByParent, handleSelectActive, handleStopActive, selectedSessionId, sessionLookup],
   )
 
   const handleRename = useCallback(

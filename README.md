@@ -18,7 +18,7 @@
 - **完整的 Chat 界面** — 消息流、Markdown 渲染、代码高亮（Shiki）
 - **内置终端** — 基于 xterm.js 的 Web 终端，支持 WebGL 渲染
 - **文件浏览与 Diff** — 查看工作区文件、多文件 diff 对比
-- **主题系统** — 3 套内置主题（Eucalyptus / Claude / Breeze），支持明暗模式切换和自定义 CSS
+- **主题系统** — 7 套内置主题（Eucalyptus / Claude / Breeze / Sakura / Ocean / Dracula / Obsidian），支持明暗模式切换和自定义 CSS
 - **PWA 支持** — 可安装为桌面/移动端应用
 - **移动端适配** — 安全区域、触摸优化、响应式布局
 - **浏览器通知** — AI 回复完成时推送通知
@@ -33,11 +33,11 @@
 | 类别     | 技术                           |
 | -------- | ------------------------------ |
 | 框架     | React 19 + TypeScript          |
-| 构建     | Vite 7                         |
+| 构建     | Vite 8                         |
 | 样式     | Tailwind CSS v4                |
 | 代码高亮 | Shiki                          |
 | 终端     | xterm.js (WebGL)               |
-| Markdown | react-markdown + remark-gfm    |
+| Markdown | marked + KaTeX + Mermaid       |
 | 桌面     | Tauri 2                        |
 | 部署     | Docker (Caddy + Python Router) |
 

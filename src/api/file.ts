@@ -191,7 +191,7 @@ export async function writeFileBytes(
   serverId?: string,
 ): Promise<void> {
   const sdk = getSDKClient(serverId)
-  await sdk.file.write({ path, payload, location: locationParam(directory, serverId) })
+  await sdk.experimental.file.write({ path, payload, location: locationParam(directory, serverId) })
 }
 
 // ============================================
@@ -422,7 +422,7 @@ export async function uploadAttachment(
     : new Uint8Array(await payload.arrayBuffer())
 
   const sdk = getSDKClient(serverId)
-  const result = await sdk.file.write({
+  const result = await sdk.experimental.file.write({
     path: target,
     payload: bytes,
     location: locationParam(directory, serverId),

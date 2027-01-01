@@ -45,6 +45,11 @@ export interface SessionState {
   loadState: 'idle' | 'loading' | 'loaded' | 'error'
   /** 空会话加载失败时展示在消息流里的错误 */
   loadError?: APIError
+  /**
+   * 加载失败原因是会话 Location 的目录缺失（LocationNotFoundError）时，
+   * 记录缺失目录（可能是空串）。undefined 表示不是目录错误。
+   */
+  locationMissing?: string
   /** 是否还有更多历史消息 */
   hasMoreHistory: boolean
   /**
@@ -94,6 +99,7 @@ export interface MessageStoreSnapshot {
   revertedContent: RevertHistoryItem | null
   loadState: SessionState['loadState']
   loadError?: APIError
+  locationMissing?: string
 }
 
 export interface SessionStateSnapshot {
@@ -101,6 +107,7 @@ export interface SessionStateSnapshot {
   isStreaming: boolean
   loadState: SessionState['loadState']
   loadError?: APIError
+  locationMissing?: string
   revertState: RevertState | null
   canUndo: boolean
   canRedo: boolean

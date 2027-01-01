@@ -193,7 +193,6 @@ const runningCompaction: SessionMessageCompaction = {
   status: 'running',
   reason: 'manual',
   summary: '正在整理前 40 轮对话…',
-  recent: '',
   time: { created: NOW - 52_000 },
 }
 

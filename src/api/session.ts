@@ -411,7 +411,7 @@ export async function summarizeSession(
 export async function waitSession(sessionId: string, serverId?: string): Promise<void> {
   const target = resolveSessionTarget(sessionId, serverId)
   const sdk = getSDKClient(target.serverId)
-  await sdk.session.wait({ sessionID: target.sessionId })
+  await sdk.experimental.session.wait({ sessionID: target.sessionId })
 }
 
 // 占位会话构造器在 utils/sessionPlaceholder（纯函数，不经 api 桶导出，
@@ -456,7 +456,7 @@ export async function exportSession(
 ): Promise<SessionTransferData> {
   const target = resolveSessionTarget(sessionId, serverId)
   const sdk = getSDKClient(target.serverId)
-  return await sdk.session.export({ sessionID: target.sessionId })
+  return await sdk.experimental.session.export({ sessionID: target.sessionId })
 }
 
 /**
@@ -472,7 +472,7 @@ export async function importSession(
 ): Promise<Session> {
   const sdk = getSDKClient(serverId)
   const location = locationParam(directory, serverId)
-  return await sdk.session.import({
+  return await sdk.experimental.session.import({
     ...transfer,
     ...(location ? { location: { directory: location.directory as string } } : {}),
   })

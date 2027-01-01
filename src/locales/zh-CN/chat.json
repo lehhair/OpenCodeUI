@@ -19,7 +19,12 @@
     "newWorktree": "新建并移入",
     "newWorktreeSection": "新建 Worktree",
     "newWorktreePlaceholder": "新 Worktree 名称",
-    "runningTitle": "会话运行中，暂不能移动"
+    "runningTitle": "会话运行中，暂不能移动",
+    "failed": "无法移动会话",
+    "customDirectorySection": "其他目录",
+    "customDirectoryPlaceholder": "其他目录的绝对路径",
+    "moveHere": "移到这里",
+    "invalidDirectory": "该目录不可用"
   },
   "sessionBackground": {
     "move": "移到后台 ({{count}} 个任务)"
@@ -207,13 +212,7 @@
     "autoApproveOff": "自动放行：关闭",
     "autoApproveSession": "自动放行：本次会话 · 点击切换为全部会话",
     "autoApproveGlobal": "自动放行：全部会话 · 点击关闭",
-    "pleaseVerify": "请验证 AI 回复的准确性。",
-    "allTasksDone": "所有任务已完成",
-    "remaining": "剩余 {{count}} 个",
-    "allDone": "全部完成",
-    "tasksCount": "{{done}}/{{total}} 个任务",
-    "greatWork": "干得漂亮!",
-    "inProgress": "{{count}} 个进行中"
+    "pleaseVerify": "请验证 AI 回复的准确性。"
   },
   "inputActions": {
     "scrollToBottom": "滚动到底部",
@@ -287,6 +286,7 @@
     "retrying": "重试中",
     "working": "工作中",
     "backgroundRunning": "后台任务运行中",
+    "stopSubagent": "停止子代理",
     "attempt": "第 {{count}} 次"
   },
   "notification": {
@@ -310,6 +310,14 @@
     "reasoning": "Reasoning",
     "cacheRW": "缓存 (读/写)",
     "rawMessages": "原始消息"
+  },
+  "sessionReference": {
+    "notFound": "会话不存在"
+  },
+  "sessionLocation": {
+    "unavailable": "会话目录不可用",
+    "description": "该会话使用的目录不存在或无法访问。请将会话移动到其他目录后继续。",
+    "chooseDirectory": "移动到其他目录…"
   },
   "hints": {
     "pressEscAgain": "再按一次 <1>Esc</1> 停止",

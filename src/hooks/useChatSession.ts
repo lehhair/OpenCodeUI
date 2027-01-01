@@ -31,6 +31,7 @@ import {
   abortSession,
   getPendingPermissions,
   getPendingForms,
+  getPath,
   prefetchCommands,
   prefetchRootDirectory,
   getSessionChildren,
@@ -64,7 +65,8 @@ import {
   type UserMessage,
 } from '../types/api/message'
 import type { APIError } from '../types/api/common'
-import { clipboardErrorHandler, copyTextToClipboard, createErrorHandler } from '../utils'
+import { clipboardErrorHandler, copyTextToClipboard, createErrorHandler, isSameDirectory } from '../utils'
+import { getLocationNotFoundDirectory, isLocationNotFoundError } from '../utils/sessionErrors'
 import { saveData } from '../utils/downloadUtils'
 import { clearSessionRuntimeState } from '../utils/sessionLifecycle'
 import { scheduleIdle } from '../utils/scheduleIdle'
@@ -95,6 +97,7 @@ const EMPTY_SESSION_STATE = {
   isStreaming: false,
   loadState: 'idle' as const,
   loadError: undefined as APIError | undefined,
+  locationMissing: undefined as string | undefined,
   revertState: null,
   canUndo: false,
   canRedo: false,
@@ -234,6 +237,8 @@ export function useChatSession({
   const hasMoreHistory = perSessionState.hasMoreHistory
   const loadState = routeSessionId ? perSessionState.loadState : ('idle' as const)
   const loadError = routeSessionId ? perSessionState.loadError : undefined
+  /** 已证实缺失的会话目录（'' 也算有效值）；undefined 表示目录可用或尚未探测。 */
+  const locationMissing = routeSessionId ? perSessionState.locationMissing : undefined
 
   // OpenAPI SessionStatus.retry: { attempt, message, next }
   const retryStatus = useMemo<LiveRetryStatus | null>(() => {
@@ -286,6 +291,20 @@ export function useChatSession({
     onSessionMissing: handleMissingRouteSession,
   })
 
+  const reloadSession = useCallback((directory?: string) => {
+    if (routeSessionId) {
+      void loadSession(routeSessionId, { force: true, ...(directory ? { directory } : {}) })
+    }
+  }, [loadSession, routeSessionId])
+
+  // Header 的移动菜单等其他入口移动会话后，只剩 session.moved 更新了 store 目录。
+  // 目录已改变但加载仍停留在「目录缺失」错误时自动重试；恢复面板自己的移动走 reloadSession。
+  useEffect(() => {
+    if (!routeSessionId || loadState !== 'error' || locationMissing === undefined) return
+    if (!sessionDirectory || isSameDirectory(sessionDirectory, locationMissing)) return
+    void loadSession(routeSessionId, { force: true, directory: sessionDirectory })
+  }, [routeSessionId, loadState, locationMissing, sessionDirectory, loadSession])
+
   // Permission handling
   const {
     pendingPermissionRequests,
@@ -322,6 +341,29 @@ export function useChatSession({
 
   // Effective directory (used in multiple places)
   const effectiveDirectory = sessionDirectory || currentDirectory
+
+  // 加载成功不等于目录存在：服务器对已删除目录的 message.list 仍可能返回消息。
+  // 进入已加载会话后主动 location.get 确认一次，只有结构化 LocationNotFoundError
+  // 才标记目录缺失；网络错误/5xx 不改变状态，避免把暂时失败误报成目录不存在。
+  // 依赖含 effectiveDirectory：会话移动到新目录后会自动重新确认并解除恢复面板。
+  useEffect(() => {
+    if (!routeSessionId || loadState !== 'loaded' || !effectiveDirectory) return
+    let cancelled = false
+    void getPath(effectiveDirectory, paneServerId)
+      .then(() => {
+        if (!cancelled) messageStore.setLocationMissing(routeSessionId, undefined)
+      })
+      .catch(error => {
+        if (cancelled || !isLocationNotFoundError(error)) return
+        messageStore.setLocationMissing(
+          routeSessionId,
+          getLocationNotFoundDirectory(error) ?? effectiveDirectory,
+        )
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [routeSessionId, loadState, effectiveDirectory, paneServerId])
 
   const fullAutoMode = useSyncExternalStore(
     subscribeFullAutoMode,
@@ -1652,6 +1694,7 @@ export function useChatSession({
     restoredContent: activeRestoredContent,
     loadState,
     loadError,
+    locationMissing,
     sessionModel,
     hasMoreHistory,
     retryStatus,
@@ -1686,6 +1729,7 @@ export function useChatSession({
 
     // Session management
     loadMoreHistory,
+    reloadSession,
     handleRedoAll,
     clearRevert: clearRestoredContent,
 

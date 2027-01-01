@@ -3,7 +3,7 @@ import 'katex/dist/katex.min.css'
 import {
   decodeLocalFileHref,
   encodeLocalFileHref,
-  getWindowsAbsolutePath,
+  getLocalFilePath,
   isUnsafeHref,
   parseMarkdownInlineToHtml,
   parseMarkdownToHtml,
@@ -19,7 +19,7 @@ function rewriteRawHtmlLocalLinks(html: string): string {
   template.innerHTML = html
   template.content.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(anchor => {
     const href = anchor.getAttribute('href') ?? ''
-    const localPath = decodeLocalFileHref(href) ?? getWindowsAbsolutePath(href)
+    const localPath = decodeLocalFileHref(href) ?? getLocalFilePath(href)
     if (!localPath) return
     anchor.setAttribute('href', encodeLocalFileHref(localPath))
     anchor.setAttribute('title', localPath)
@@ -159,7 +159,7 @@ export function sanitizeHtml(html: string): string {
       return
     }
 
-    const localPath = decodeLocalFileHref(href) ?? getWindowsAbsolutePath(href)
+    const localPath = decodeLocalFileHref(href) ?? getLocalFilePath(href)
     if (localPath) {
       anchor.setAttribute('href', encodeLocalFileHref(localPath))
       anchor.setAttribute('title', localPath)

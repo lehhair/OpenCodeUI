@@ -25,6 +25,8 @@
       "headless": "headless"
     },
     "unsupportedForm": "This authentication form contains unsupported fields",
+    "customOption": "Enter a custom value",
+    "customPlaceholder": "Type a value",
     "oauth": {
       "expired": "Authorization expired, please retry",
       "codeInvalid": "Invalid authorization code",
@@ -290,6 +292,7 @@
     "source": {
       "env": "Environment",
       "api": "API key",
+      "external": "External credentials",
       "account": "Account",
       "config": "Config file",
       "custom": "Custom"

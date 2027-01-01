@@ -5,11 +5,12 @@ import { changeScopeStore } from '../store/changeScopeStore'
 import { layoutStore } from '../store/layoutStore'
 import { FullscreenProvider } from '../contexts'
 
-const { getCurrentProject, getSessionDiff, getVcsInfo, getVcsDiff } = vi.hoisted(() => ({
+const { getCurrentProject, getSessionDiff, getVcsInfo, getVcsDiff, initVcs } = vi.hoisted(() => ({
   getCurrentProject: vi.fn(),
   getSessionDiff: vi.fn(),
   getVcsInfo: vi.fn(),
   getVcsDiff: vi.fn(),
+  initVcs: vi.fn(),
 }))
 
 vi.mock('../api/client', () => ({
@@ -19,6 +20,7 @@ vi.mock('../api/client', () => ({
 vi.mock('../api/vcs', () => ({
   getVcsInfo,
   getVcsDiff,
+  initVcs,
 }))
 
 vi.mock('../api/session', () => ({
@@ -248,15 +250,14 @@ describe('SessionChangesPanel', () => {
     expect(screen.getByRole('menuitemradio', { name: 'Last turn changes' })).toHaveFocus()
   })
 
-  it('shows a hint instead of an init action when the project is not a git repository', async () => {
-    // v2 删除了 project.initGit：没有初始化仓库的接口，
-    // 因此面板只提示「不是 git 仓库」，不再提供「Initialize Git repository」按钮。
+  it('initializes Git from the no-repository state and reloads the changes', async () => {
     getCurrentProject.mockResolvedValueOnce({
       id: 'global',
       canonical: '/repo',
       time: { created: 0, updated: 0 },
       sandboxes: [],
     })
+    initVcs.mockResolvedValue(undefined)
 
     renderSessionChangesPanel()
 
@@ -265,9 +266,51 @@ describe('SessionChangesPanel', () => {
       await Promise.resolve()
     })
 
+    fireEvent.click(screen.getByRole('button', { name: 'Initialize Git repository' }))
+
+    await act(async () => {
+      vi.runAllTimers()
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // 官方 review 面板调用 vcs.init({ location, provider: 'git' })
+    expect(initVcs).toHaveBeenCalledWith('/repo', undefined)
+    expect(getCurrentProject.mock.calls.length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByRole('button', { name: 'Initialize Git repository' })).toBeNull()
-    // 只保留说明文案（noGit / noGitHint 都含 "git" 字样，用 hint 文案断言）
-    expect(screen.getByText(/not.*git|git.*repository/i)).toBeInTheDocument()
+    expect(getVcsDiff).toHaveBeenCalledWith('working', '/repo', undefined)
+    expect(screen.getAllByText('git.ts').length).toBeGreaterThan(0)
+  })
+
+  it('shows the initialization failure and leaves the action available for retry', async () => {
+    getCurrentProject.mockResolvedValueOnce({
+      id: 'global',
+      canonical: '/repo',
+      time: { created: 0, updated: 0 },
+      sandboxes: [],
+    })
+    initVcs.mockRejectedValueOnce(new Error('git is not available'))
+
+    renderSessionChangesPanel()
+
+    await act(async () => {
+      vi.runAllTimers()
+      await Promise.resolve()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Initialize Git repository' }))
+
+    await act(async () => {
+      vi.runAllTimers()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(initVcs).toHaveBeenCalledWith('/repo', undefined)
+    expect(screen.getByText('git is not available')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Initialize Git repository' })).not.toBeDisabled()
   })
 
   it('opens the selected change file in the files panel from the context menu', async () => {

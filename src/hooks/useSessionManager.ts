@@ -17,7 +17,7 @@ import { sessionKeyToServerId } from '../utils/sessionKey'
 import { getSessionMessagesPage, getSession, revertMessage, unrevertSession } from '../api'
 import { takeSessionMessagesPrefetch } from '../api/messagePrefetch'
 import { sessionErrorHandler } from '../utils'
-import { isSessionNotFoundError } from '../utils/sessionErrors'
+import { getLocationNotFoundDirectory, isLocationNotFoundError, isSessionNotFoundError } from '../utils/sessionErrors'
 import { INITIAL_MESSAGE_LIMIT, HISTORY_LOAD_BATCH_SIZE } from '../constants'
 import { derivePageLimit } from '../utils/pageBudget'
 import { isUserMessage } from '../types/api/message'
@@ -113,7 +113,9 @@ export function useSessionManager({
   const historyLoadsRef = useRef<Map<string, Promise<boolean>>>(new Map())
   /** 按上一页体积推导出的下一页条数（内容特别肥的会话自动缩小页） */
   const nextPageLimitRef = useRef<Map<string, number>>(new Map())
-  const loadSessionRef = useRef<(sid: string, options?: { force?: boolean }) => Promise<void>>(async () => {})
+  const loadSessionRef = useRef<
+    (sid: string, options?: { force?: boolean; directory?: string }) => Promise<void>
+  >(async () => {})
   // 桌面端本地 serve 的拉起 / registry 地址回写状态（main.tsx 的
   // initializeNativeDesktopService 期间为 true）。此刻本地地址未就绪，
   // 向本地服务器发请求必在传输层失败。
@@ -172,14 +174,16 @@ export function useSessionManager({
   // ============================================
 
   const loadSession = useCallback(
-    async (sid: string, options?: { force?: boolean }) => {
+    async (sid: string, options?: { force?: boolean; directory?: string }) => {
       const force = options?.force ?? false
 
       const seq = (loadSequenceRef.current.get(sid) ?? 0) + 1
       loadSequenceRef.current.set(sid, seq)
       const isStale = () => loadSequenceRef.current.get(sid) !== seq
 
-      const dir = directoryRef.current
+      // directory 覆盖用于「移动会话后立刻重载」：此时 route 的 directory prop
+      // 还没完成下一帧同步，directoryRef 仍是旧的（可能已缺失）目录。
+      const dir = options?.directory ?? directoryRef.current
 
       // 检查是否已有消息（SSE 可能已经推送了）
       const existingState = messageStore.getSessionState(sid)
@@ -235,7 +239,12 @@ export function useSessionManager({
         const serverId = sessionKeyToServerId(sid)
         const prefetchedMessages = force ? undefined : takeSessionMessagesPrefetch(serverId, sid, INITIAL_MESSAGE_LIMIT)
         const [sessionInfoResult, firstPage] = await Promise.all([
-          loadSessionInfo(sid, dir, serverId, force).catch(() => null),
+          loadSessionInfo(sid, dir, serverId, force).catch(error => {
+            // 会话信息回读失败通常静默忽略（不阻塞消息）；但目录缺失是明确的
+            // Location 错误，必须冒泡给下面的恢复逻辑，不能被吞成成功页面。
+            if (isLocationNotFoundError(error)) throw error
+            return null
+          }),
           // 预取失败不该让整个进入失败（真实请求还没试过）：取到的预取出错就重发一次
           (prefetchedMessages ?? getSessionMessagesPage(sid, { limit: INITIAL_MESSAGE_LIMIT }, serverId)).catch(
             error => {
@@ -342,8 +351,13 @@ export function useSessionManager({
       } catch (error) {
         if (isStale()) return
         sessionErrorHandler('load session', error)
-        messageStore.setLoadError(sid, toLoadMessageError(error))
-        if (isSessionNotFoundError(error)) {
+        // 目录缺失（LocationNotFoundError）要单独保留目录用于恢复面板；
+        // 它是 404，但绝不能走「会话不存在 → 清路由回首页」的分支。
+        const missingDirectory = isLocationNotFoundError(error)
+          ? (getLocationNotFoundDirectory(error) ?? '')
+          : undefined
+        messageStore.setLoadError(sid, toLoadMessageError(error), missingDirectory)
+        if (missingDirectory === undefined && isSessionNotFoundError(error)) {
           onSessionMissing?.(sid)
         }
         onError?.(error instanceof Error ? error : new Error(String(error)))

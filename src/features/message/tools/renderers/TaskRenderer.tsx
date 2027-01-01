@@ -1,4 +1,4 @@
-import { memo, useState, useCallback, useRef, useEffect, useSyncExternalStore, type RefCallback } from 'react'
+import { memo, useState, useCallback, useRef, useEffect, useMemo, useSyncExternalStore, type RefCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ContentBlock } from '../../../../components'
 import { ChevronRightIcon, ExternalLinkIcon, StopIcon } from '../../../../components/Icons'
@@ -9,7 +9,6 @@ import { abortSession, getSessionMessages } from '../../../../api'
 import { makeSessionKey, splitSessionKey } from '../../../../utils/sessionKey'
 import { serverStore } from '../../../../store/serverStore'
 import { sessionErrorHandler } from '../../../../utils'
-import { formatToolName } from '../../../../utils/formatUtils'
 import { useUiDisclosureState } from '../../../../utils/uiDisclosureState'
 import { resolveTaskChildSessionId } from '../../../../utils/taskChildBinding'
 import {
@@ -18,18 +17,18 @@ import {
   findQuestionRequestForTool,
   type TaskChildSessionRef,
 } from '../../../chat/InlineToolRequestContext'
-import type { ToolRendererProps, ToolViewPart } from '../types'
+import type { ToolRendererProps } from '../types'
 import { MessageExpandPanel, useMessageExpandRender } from '../../messageExpand'
-import type { AssistantTool, SessionMessageInfo } from '../../../../types/api/message'
-import { contentEntries, type ContentEntry } from '../../../../types/api/message'
+import type { SessionMessageInfo } from '../../../../types/api/message'
 import {
   currentToolError,
-  currentToolFailed,
   currentToolInput,
-  currentToolMetadata,
   currentToolOutput,
   currentToolSubagentName,
 } from '../../../../types/api/toolState'
+import { MessageRenderer } from '../../MessageRenderer'
+import { buildVisibleMessageEntries } from '../../../chat/chatAreaVisibility'
+import { buildTurnLatestAssistantIdSet } from '../../../chat/chatPageModel'
 
 /** 子会话消息就是 v2 原生消息（store 已迁移为 SessionMessageInfo[]） */
 const EMPTY_MESSAGES: SessionMessageInfo[] = []
@@ -340,7 +339,7 @@ interface SubSessionViewProps {
   isParentRunning: boolean
 }
 
-const SubSessionView = memo(function SubSessionView({ sessionId, serverId }: SubSessionViewProps) {
+export const SubSessionView = memo(function SubSessionView({ sessionId, serverId }: SubSessionViewProps) {
   const { t } = useTranslation('message')
   const scrollRef = useRef<HTMLDivElement>(null)
   const loadedRef = useRef(false)
@@ -402,15 +401,15 @@ const SubSessionView = memo(function SubSessionView({ sessionId, serverId }: Sub
     el.scrollTop = el.scrollHeight
   }, [messages, isStreaming])
 
-  // 子会话消息就是原生消息：消息**自带内容**，按 type/content 过滤
-  const visibleMessages = messages.filter((msg): msg is SessionMessageInfo => {
-    if (msg.type === 'user') return !!msg.text.trim()
-    if (msg.type !== 'assistant') return false
-    return msg.content.some(content => {
-      if (content.type === 'text' || content.type === 'reasoning') return !!content.text.trim()
-      return true
-    })
-  })
+  // 与主聊天共用可见性投影与渲染器：提示行、压缩、错误、工具卡与正文格式不再另做一套降级实现
+  const visibleMessages = useMemo(
+    () => buildVisibleMessageEntries(messages).map(entry => entry.message),
+    [messages],
+  )
+  const latestAssistantIds = useMemo(
+    () => buildTurnLatestAssistantIdSet(visibleMessages),
+    [visibleMessages],
+  )
 
   if (isLoading && messages.length === 0) {
     return <MessageSkeleton />
@@ -429,98 +428,16 @@ const SubSessionView = memo(function SubSessionView({ sessionId, serverId }: Sub
         className="overflow-y-auto custom-scrollbar px-3 py-2 space-y-2"
         style={{ maxHeight: subSessionMaxHeight }}
       >
-        {visibleMessages.map((msg: SessionMessageInfo, idx: number) => (
-          <MessageItem key={msg.id} message={msg} isLast={idx === visibleMessages.length - 1} />
+        {visibleMessages.map((msg: SessionMessageInfo) => (
+          <MessageRenderer
+            key={msg.id}
+            message={msg}
+            allowStreamingLayoutAnimation={false}
+            isTurnLatestAssistant={latestAssistantIds.has(msg.id)}
+          />
         ))}
       </div>
     </div>
-  )
-})
-
-// ============================================
-// Message Item
-// ============================================
-
-interface MessageItemProps {
-  message: SessionMessageInfo
-  isLast: boolean
-}
-
-const MessageItem = memo(function MessageItem({ message, isLast }: MessageItemProps) {
-  const isUser = message.type === 'user'
-
-  if (isUser) {
-    const text = message.text.trim()
-    return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] px-2.5 py-1.5 rounded-md bg-bg-300 text-text-100 text-[length:var(--fs-xs)] whitespace-pre-wrap break-words">
-          {text}
-        </div>
-      </div>
-    )
-  }
-
-  if (message.type !== 'assistant') return null
-
-  const entries = contentEntries(message)
-  const textContent = entries
-    .flatMap(entry => (entry.content.type === 'text' ? [entry.content.text] : []))
-    .join('\n')
-    .trim()
-  const toolEntries = entries.filter((entry): entry is ContentEntry<AssistantTool> => entry.content.type === 'tool')
-
-  // Assistant message
-  return (
-    <div className="space-y-1.5">
-      {/* Text content */}
-      {textContent && (
-        <div className="text-[length:var(--fs-xs)] text-text-200 leading-relaxed whitespace-pre-wrap">
-          {textContent.length > 500 && !isLast ? textContent.slice(0, 500) + '...' : textContent}
-        </div>
-      )}
-
-      {/* Tool calls - compact summary */}
-      {toolEntries.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {toolEntries.map(entry => (
-            <ToolBadge key={entry.id} tool={toolForRender(entry.content, message.id)} />
-          ))}
-        </div>
-      )}
-    </div>
-  )
-})
-
-/** 把原生工具 content 补上 messageID（渲染层统一的工具条目形状） */
-function toolForRender(tool: AssistantTool, messageID: string): ToolViewPart {
-  return { ...tool, messageID }
-}
-
-// ============================================
-// Tool Badge
-// ============================================
-
-const ToolBadge = memo(function ToolBadge({ tool }: { tool: ToolViewPart }) {
-  const { state } = tool
-  const isRunning = state.status === 'running' || state.status === 'streaming'
-  const isError = currentToolFailed(tool)
-
-  const title = (currentToolMetadata(tool).title as string) || formatToolName(tool.name)
-  const displayTitle = title.length > 30 ? title.slice(0, 30) + '...' : title
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs text-[length:var(--fs-xxs)] font-mono ${
-        isRunning
-          ? 'bg-accent-main-100/10 text-accent-main-100'
-          : isError
-            ? 'bg-danger-100/10 text-danger-100'
-            : 'bg-bg-200 text-text-400'
-      }`}
-    >
-      {isRunning && <span className="w-1 h-1 rounded-full bg-current animate-pulse" />}
-      {displayTitle}
-    </span>
   )
 })
 

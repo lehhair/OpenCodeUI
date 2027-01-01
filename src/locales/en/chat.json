@@ -19,7 +19,12 @@
     "newWorktree": "Create & move",
     "newWorktreeSection": "New worktree",
     "newWorktreePlaceholder": "New worktree name",
-    "runningTitle": "Session is running, cannot move"
+    "runningTitle": "Session is running, cannot move",
+    "failed": "Could not move this session",
+    "customDirectorySection": "Another directory",
+    "customDirectoryPlaceholder": "Absolute path to another directory",
+    "moveHere": "Move here",
+    "invalidDirectory": "That directory is unavailable"
   },
   "sessionBackground": {
     "move": "Move to background ({{count}})"
@@ -207,13 +212,7 @@
     "autoApproveOff": "Auto-approve: off",
     "autoApproveSession": "Auto-approve: this session · click for all sessions",
     "autoApproveGlobal": "Auto-approve: all sessions · click to disable",
-    "pleaseVerify": "Please verify AI responses.",
-    "allTasksDone": "All tasks done",
-    "remaining": "{{count}} remaining",
-    "allDone": "All Done",
-    "tasksCount": "{{done}} of {{total}} tasks",
-    "greatWork": "Great work!",
-    "inProgress": "{{count}} in progress"
+    "pleaseVerify": "Please verify AI responses."
   },
   "inputActions": {
     "scrollToBottom": "Scroll to bottom",
@@ -287,6 +286,7 @@
     "retrying": "Retrying",
     "working": "Working",
     "backgroundRunning": "Background work running",
+    "stopSubagent": "Stop subagent",
     "attempt": "attempt {{count}}"
   },
   "notification": {
@@ -310,6 +310,14 @@
     "reasoning": "Reasoning",
     "cacheRW": "Cache (r/w)",
     "rawMessages": "Raw Messages"
+  },
+  "sessionReference": {
+    "notFound": "Session not found"
+  },
+  "sessionLocation": {
+    "unavailable": "Session folder unavailable",
+    "description": "The folder this session uses no longer exists or cannot be accessed. Move the session to another directory to continue.",
+    "chooseDirectory": "Move to another directory…"
   },
   "hints": {
     "pressEscAgain": "Press <1>Esc</1> again to stop",

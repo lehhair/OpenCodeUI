@@ -29,7 +29,7 @@ function compaction(overrides: Record<string, unknown>): SessionMessageCompactio
 // 每个用例用独立 id，避免 disclosure 缓存跨用例泄漏
 describe('CompactionPartView（单标识 + 可收起）', () => {
   it('running：started 标识 + 流式摘要，不再有转圈指示', () => {
-    render(<CompactionPartView message={compaction({ id: 'c-run', status: 'running', summary: '正在总结前半段…', recent: '' })} />)
+    render(<CompactionPartView message={compaction({ id: 'c-run', status: 'running', summary: '正在总结前半段…' })} />)
     expect(screen.getByText('Compacting context', { selector: 'span' })).toBeInTheDocument()
     expect(screen.getByText('正在总结前半段…')).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
@@ -42,7 +42,6 @@ describe('CompactionPartView（单标识 + 可收起）', () => {
           id: 'c-done',
           status: 'completed',
           summary: '压缩完成',
-          recent: '',
           tokens: { input: 1000, output: 200, reasoning: 100, cache: { read: 2000, write: 500 } },
         })}
       />,
@@ -56,15 +55,14 @@ describe('CompactionPartView（单标识 + 可收起）', () => {
     expect(screen.getByText('压缩完成')).toBeInTheDocument()
   })
 
-  it('completed + providerContext → 服务商压缩标签', () => {
+  it('completed + native.messages → 服务商压缩标签', () => {
     render(
       <CompactionPartView
         message={compaction({
           id: 'c-provider',
           status: 'completed',
           summary: 'x',
-          recent: '',
-          providerContext: { version: 1, provenance: {}, messages: [] },
+          native: { messages: [] },
         })}
       />,
     )
@@ -119,7 +117,7 @@ describe('CompactionPartView（单标识 + 可收起）', () => {
     const onFork = vi.fn()
     render(
       <CompactionPartView
-        message={compaction({ id: 'c-actions', status: 'completed', summary: '压缩完成', recent: '' })}
+        message={compaction({ id: 'c-actions', status: 'completed', summary: '压缩完成' })}
         onUndo={onUndo}
         onFork={onFork}
         canUndo
@@ -139,7 +137,6 @@ describe('CompactionPartView（单标识 + 可收起）', () => {
           id: 'c-order',
           status: 'completed',
           summary: 'x',
-          recent: '',
           tokens: { input: 1000, output: 200, reasoning: 100, cache: { read: 2000, write: 500 } },
         })}
         onUndo={vi.fn()}

@@ -198,6 +198,7 @@ export function useSessionState(sessionId: string | null): SessionStateSnapshot 
       isStreaming: state.isStreaming,
       loadState: state.loadState,
       loadError: state.loadError,
+      locationMissing: state.locationMissing,
       revertState: state.revertState,
       canUndo: messageStore.canUndo(sessionId),
       canRedo: !state.isStreaming && (state.revertState?.history.length ?? 0) > 0,

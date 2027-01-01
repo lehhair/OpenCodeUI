@@ -48,7 +48,6 @@ function createCompactionMessage(id: string, created: number): SessionMessage {
     status: 'completed',
     reason: 'auto',
     summary: 'short summary',
-    recent: '',
     time: { created },
   } as SessionMessage
 }

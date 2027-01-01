@@ -301,6 +301,83 @@ describe('messageStore（原生 v2 消息）', () => {
     expect(failed.error).toEqual({ type: 'provider_error', message: 'boom' })
   })
 
+  it('2.7 native 载荷：step / reasoning / tool 保留，tool 结果合并，新一步清空', () => {
+    messageStore.handleStepStarted(stepStartedData())
+    messageStore.handleReasoningStarted(
+      { ...reasoningStartedData(0), native: { reasoning: { start: 'r-1' } } },
+      { id: 'evt-r1', created: 120 },
+    )
+    expect(contentAt(SESSION)).toMatchObject({
+      type: 'reasoning',
+      native: { reasoning: { start: 'r-1' } },
+    })
+
+    messageStore.handleReasoningEnded(
+      {
+        sessionID: SESSION,
+        assistantMessageID: 'message-1',
+        ordinal: 0,
+        text: 'done',
+        native: { reasoning: { end: 'r-2' } },
+      },
+      { id: 'evt-r2', created: 130 },
+    )
+    expect(contentAt(SESSION)).toMatchObject({ native: { reasoning: { end: 'r-2' } } })
+
+    messageStore.handleToolEvent({
+      type: 'session.tool.input.started',
+      data: { sessionID: SESSION, assistantMessageID: 'message-1', id: 'tool-1', name: 'bash' },
+      facts: { id: 'evt-t1', created: 140 },
+    })
+    messageStore.handleToolEvent({
+      type: 'session.tool.called',
+      data: {
+        sessionID: SESSION,
+        assistantMessageID: 'message-1',
+        id: 'tool-1',
+        input: { cmd: 'ls' },
+        executed: true,
+        native: { call: { id: 'call-1' } },
+      },
+      facts: { id: 'evt-t2', created: 141 },
+    })
+    expect(toolAt(SESSION, 1).native).toEqual({ call: { id: 'call-1' } })
+
+    messageStore.handleToolEvent({
+      type: 'session.tool.success',
+      data: {
+        sessionID: SESSION,
+        assistantMessageID: 'message-1',
+        id: 'tool-1',
+        content: [{ type: 'text', text: 'ok' }],
+        metadata: {},
+        executed: true,
+        native: { result: { id: 'result-1' } },
+      },
+      facts: { id: 'evt-t3', created: 150 },
+    })
+    expect(toolAt(SESSION, 1).native).toEqual({
+      call: { id: 'call-1' },
+      result: { id: 'result-1' },
+    })
+
+    messageStore.handleStepEnded(
+      {
+        sessionID: SESSION,
+        assistantMessageID: 'message-1',
+        finish: 'stop',
+        cost: 0,
+        tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+        native: { provider: { stopReason: 'end_turn' } },
+      },
+      { id: 'evt-step', created: 160 },
+    )
+    expect(assistantAt(SESSION).native).toEqual({ provider: { stopReason: 'end_turn' } })
+
+    messageStore.handleStepStarted(stepStartedData('message-1', 170))
+    expect(assistantAt(SESSION).native).toBeUndefined()
+  })
+
   // ============================================
   // 文本流
   // ============================================
@@ -740,7 +817,7 @@ describe('messageStore（原生 v2 消息）', () => {
   describe('8) 压缩（session.compaction.*）', () => {
     it('started 插入 running 压缩消息，delta 追加到 summary，ended 改写成 completed', () => {
       messageStore.handleCompactionStarted(
-        { sessionID: SESSION, reason: 'auto', recent: 'recent-context' },
+        { sessionID: SESSION, reason: 'auto' },
         { id: 'evt_compact', created: 300 },
       )
 
@@ -749,7 +826,6 @@ describe('messageStore（原生 v2 消息）', () => {
         type: 'compaction',
         status: 'running',
         summary: '',
-        recent: 'recent-context',
         time: { created: 300 },
       })
 
@@ -758,7 +834,12 @@ describe('messageStore（原生 v2 消息）', () => {
       expect(messageStore.getSessionState(SESSION)?.messages.at(-1)).toMatchObject({ summary: 'summary' })
 
       messageStore.handleCompactionEnded(
-        { sessionID: SESSION, reason: 'auto', text: 'final summary', recent: 'r2' },
+        {
+          sessionID: SESSION,
+          reason: 'auto',
+          text: 'final summary',
+          native: { messages: [{ role: 'user', content: 'sum' }] },
+        },
         { id: 'evt_ended', created: 320 },
       )
 
@@ -767,13 +848,13 @@ describe('messageStore（原生 v2 消息）', () => {
         type: 'compaction',
         status: 'completed',
         summary: 'final summary',
-        recent: 'r2',
+        native: { messages: [{ role: 'user', content: 'sum' }] },
       })
     })
 
     it('没有 running 压缩时，ended 会新插一条 completed', () => {
       messageStore.handleCompactionEnded(
-        { sessionID: SESSION, reason: 'manual', text: 'late', recent: 'r' },
+        { sessionID: SESSION, reason: 'manual', text: 'late' },
         { id: 'evt_late', created: 400 },
       )
 
@@ -787,7 +868,7 @@ describe('messageStore（原生 v2 消息）', () => {
 
     it('failed 把 running 压缩改写成 failed（id 沿用 running 那条）', () => {
       messageStore.handleCompactionStarted(
-        { sessionID: SESSION, reason: 'auto', recent: 'r' },
+        { sessionID: SESSION, reason: 'auto' },
         { id: 'evt_compact', created: 300 },
       )
       messageStore.handleCompactionFailed({
@@ -813,11 +894,11 @@ describe('messageStore（原生 v2 消息）', () => {
       ])
 
       messageStore.handleCompactionStarted(
-        { sessionID: SESSION, reason: 'auto', recent: '' },
+        { sessionID: SESSION, reason: 'auto' },
         { id: 'evt_compact', created: 3 },
       )
       messageStore.handleCompactionEnded(
-        { sessionID: SESSION, reason: 'auto', text: 'summary', recent: '' },
+        { sessionID: SESSION, reason: 'auto', text: 'summary' },
         { id: 'evt_compact_end', created: 4 },
       )
 
@@ -1236,5 +1317,51 @@ describe('会话持有量与闲置回收', () => {
   it('没有超出保留数时不做任何事', () => {
     messageStore.setMessages('s-a', [createUserMessage('a')])
     expect(messageStore.trimIdleSessions(2)).toEqual([])
+  })
+})
+
+describe('加载错误与目录缺失状态', () => {
+  beforeEach(() => {
+    messageStore.clearAll()
+  })
+
+  it('setLoadError 保存缺失目录；成功加载不代替目录探测，缺失证据保留', () => {
+    const error = { type: 'APIError', message: 'Location not found' }
+    messageStore.setLoadError(SESSION, error as never, '/missing')
+    expect(messageStore.getSessionState(SESSION)).toMatchObject({
+      loadState: 'error',
+      loadError: error,
+      locationMissing: '/missing',
+    })
+
+    messageStore.setMessages(SESSION, [createUserMessage('m1')], { directory: '/repo' })
+    expect(messageStore.getSessionState(SESSION)).toMatchObject({
+      loadState: 'loaded',
+      loadError: undefined,
+      locationMissing: '/missing',
+    })
+  })
+
+  it('setLoadState 离开 error 时清空错误，但目录缺失证据只由探测清除', () => {
+    messageStore.setLoadError(SESSION, { type: 'APIError', message: 'x' } as never, '/missing')
+    messageStore.setLoadState(SESSION, 'loading')
+    expect(messageStore.getSessionState(SESSION)).toMatchObject({
+      loadState: 'loading',
+      loadError: undefined,
+      locationMissing: '/missing',
+    })
+  })
+
+  it('setLocationMissing 可由成功的目录探测清除', () => {
+    messageStore.setLocationMissing(SESSION, '/missing')
+    expect(messageStore.getSessionState(SESSION)?.locationMissing).toBe('/missing')
+
+    messageStore.setLocationMissing(SESSION, undefined)
+    expect(messageStore.getSessionState(SESSION)?.locationMissing).toBeUndefined()
+  })
+
+  it('普通加载错误不携带缺失目录', () => {
+    messageStore.setLoadError(SESSION, { type: 'APIError', message: 'x' } as never)
+    expect(messageStore.getSessionState(SESSION)?.locationMissing).toBeUndefined()
   })
 })

@@ -3,6 +3,7 @@
 //
 // v2 的版本控制走 `vcs.*` 命名空间（均带 location）：
 //   get    → { location, data: VcsInfo }        // { provider?, branch }
+//   init   → 初始化仓库（2.0.26 新增，provider 由调用方指定）
 //   base   → { location, data }
 //   status → { location, data: VcsFileStatus[] }
 //   branch.list → { location, data }
@@ -38,6 +39,17 @@ export async function getVcsDiff(mode: VcsDiffMode, directory?: string, serverId
   const sdk = getSDKClient(serverId)
   const result = await sdk.vcs.diff({ mode, location: locationParam(directory, serverId) })
   return normalizeFileDiffs(result.data)
+}
+
+/**
+ * 初始化 VCS 仓库（v2 `vcs.init`，SDK 2.0.26 新增）。
+ *
+ * 与官方 review 面板一致：固定 provider 为 git，location 指向当前工作区。
+ * 只负责发起初始化；刷新项目与 diff 由调用方决定。
+ */
+export async function initVcs(directory?: string, serverId?: string): Promise<void> {
+  const sdk = getSDKClient(serverId)
+  await sdk.vcs.init({ provider: 'git', location: locationParam(directory, serverId) })
 }
 
 /**

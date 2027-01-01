@@ -8,7 +8,7 @@
  * 不渲染 backdrop-filter blur，需要合成层提示。
  * 只给实际带 blur 的节点开 hint，避免 .tauri-app * 把整棵
  * DOM 推成 GPU 层导致空闲功耗偏高。
- * 不用 transform：避免打断 InputBox todo-swap 等 transform 动画，
+ * 不用 transform：避免打断 InputBox 的 dock 过渡等 transform 动画，
  * 也避免父层 transform 让子级 backdrop-blur 采样错位。
  * .tauri-app class 由 main.tsx 在 Tauri 环境下添加到 <html>。
  */
@@ -601,6 +601,30 @@ body {
   list-style-type: lower-roman;
 }
 
+/* 会话引用（MarkdownRenderer 的 ses_... 按钮） */
+.markdown-content button.markdown-session-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: hsl(var(--accent-main-100));
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.markdown-content button.markdown-session-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown-content button.markdown-session-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 /* 链接的键盘焦点态：参考里链接有独立的 focus 样式 */
 .markdown-content a:focus-visible {
   outline: 2px solid hsl(var(--accent-main-100) / 0.7);
@@ -1166,7 +1190,7 @@ body {
 }
 
 /* ============================================
- * Todo Swap Transition
+ * Input dock transitions
  * ============================================ */
 
 [data-input-box] {
@@ -1179,35 +1203,6 @@ body {
 /* Floating actions contain backdrop-blur chips; avoid transform layers here so blur survives in WebView/Tauri. */
 [data-floating-actions] {
   transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-[data-input-box][data-todo-swap='hidden'] {
-  opacity: 0;
-  transform: translateY(18px) scale(0.985);
-  pointer-events: none;
-}
-
-/* todo panel 展开时同步隐藏 FloatingActions（undo/redo/permission 等） */
-:has([data-input-box][data-todo-swap='hidden']) > [data-floating-actions] {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.todo-swap-panel {
-  transform-origin: center bottom;
-  opacity: 0;
-  transform: translateY(18px) scale(0.985);
-  transition:
-    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform, opacity;
-  pointer-events: none;
-}
-
-.todo-swap-panel[data-state='open'] {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
 }
 
 /* ============================================
@@ -1362,8 +1357,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   [data-input-box],
-  [data-floating-actions],
-  .todo-swap-panel {
+  [data-floating-actions] {
     transition: none;
   }
 }

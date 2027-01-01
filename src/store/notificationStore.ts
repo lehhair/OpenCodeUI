@@ -183,6 +183,34 @@ class NotificationStore {
     })
   }
 
+  /**
+   * 只弹一条临时 toast：不写入通知历史、不持久化、不触发推送/声音回调。
+   * 用于当前交互的即时失败反馈（例如点击了不存在的会话引用）。
+   */
+  showToast(type: NotificationType, title: string, body = '') {
+    if (!this.toastEnabled) return
+
+    const entry: NotificationEntry = {
+      id: `toast_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      type,
+      title,
+      body,
+      sessionId: '',
+      timestamp: Date.now(),
+      read: true,
+    }
+
+    const toasts = [...this.state.toasts]
+    if (toasts.length >= MAX_TOASTS) {
+      const oldest = toasts.pop()
+      if (oldest) this.clearToastTimer(oldest.notification.id)
+    }
+    toasts.unshift({ notification: entry, exiting: false })
+    this.state = { ...this.state, toasts }
+    this.notify()
+    this.scheduleToastDismiss(entry.id)
+  }
+
   // ============================================
   // 用户交互（通知历史）
   // ============================================

@@ -17,7 +17,7 @@ import {
   buildFlatTimeline,
 } from './chatPageModel'
 import { getStreamingHotIndexes, getTimelineRowYClass, mergeVirtualRangeIndexes } from './chatAreaUtils'
-import { buildVisibleMessageEntries, getVisibleMessageForkTargetId } from './chatAreaVisibility'
+import { buildVisibleMessageEntries } from './chatAreaVisibility'
 import { buildChatPageViewModel } from './useChatPageViewModel'
 import type { AssistantContent, AssistantMessage, SessionMessageInfo, UserMessage } from '../../types/api/message'
 import { isAssistantMessage, isFailedIdleMessage, idleMessageError } from '../../types/api/message'
@@ -175,63 +175,87 @@ describe('buildVisibleMessageEntries', () => {
     expect(entries.map(entry => entry.message.id)).toEqual(['user-1', 'synthetic-error'])
   })
 
-  it('keeps source ids for merged assistant tool messages', () => {
+  it('keeps consecutive assistant messages as separate entries', () => {
     const first = createAssistantMessage('assistant-1', [createToolPart('tool-1', 'assistant-1')])
     const second = createAssistantMessage('assistant-2', [createToolPart('tool-2', 'assistant-2')])
 
     const entries = buildVisibleMessageEntries([first, second])
 
-    expect(entries).toHaveLength(1)
-    expect(entries[0].sourceIds).toEqual(['assistant-1', 'assistant-2'])
-    expect(contentOf(entries[0].message)).toHaveLength(2)
+    expect(entries.map(entry => entry.message.id)).toEqual(['assistant-1', 'assistant-2'])
+    expect(contentOf(entries[0].message)).toHaveLength(1)
+    expect(contentOf(entries[1].message)).toHaveLength(1)
   })
 
-  it('merges when first message ends with tool followed by empty reasoning', () => {
+  it('keeps each assistant message separate even with trailing empty reasoning', () => {
     const emptyReasoning: AssistantContent = { type: 'reasoning', text: '' }
     const first = createAssistantMessage('assistant-1', [createToolPart('tool-1', 'assistant-1'), emptyReasoning])
     const second = createAssistantMessage('assistant-2', [createToolPart('tool-2', 'assistant-2')])
 
     const entries = buildVisibleMessageEntries([first, second])
 
-    expect(entries).toHaveLength(1)
-    expect(entries[0].sourceIds).toEqual(['assistant-1', 'assistant-2'])
+    expect(entries.map(entry => entry.message.id)).toEqual(['assistant-1', 'assistant-2'])
   })
 
-  it('uses the latest merged assistant message as fork target', () => {
-    const first = createAssistantMessage('assistant-1', [createToolPart('tool-1', 'assistant-1')])
-    const second = createAssistantMessage('assistant-2', [createToolPart('tool-2', 'assistant-2')])
+  it('keeps a trailing assistant error as its own visible message', () => {
+    const first = createAssistantMessage('assistant-1', [createToolPart('tool-1', 'assistant-1')], 1, 2)
+    const second = createAssistantMessage(
+      'assistant-2',
+      [createToolPart('tool-2', 'assistant-2')],
+      3,
+      4,
+      { type: 'provider', message: 'boom' },
+    )
 
     const entries = buildVisibleMessageEntries([first, second])
 
-    expect(entries).toHaveLength(1)
-    expect(getVisibleMessageForkTargetId(entries[0])).toBe('assistant-2')
+    expect(entries).toHaveLength(2)
+    expect(entries[1].message.id).toBe('assistant-2')
+    expect(assistantOf(entries[1].message).error).toMatchObject({ message: 'boom' })
   })
 
-  it('keeps the merged source anchor stable when older tool history is prepended', () => {
-    const first = createAssistantMessage('assistant-1', [createToolPart('tool-1', 'assistant-1')])
-    const second = createAssistantMessage('assistant-2', [createToolPart('tool-2', 'assistant-2')])
-    const previousEntry = buildVisibleMessageEntries([first, second])[0]
-    const older = createAssistantMessage('assistant-older', [createToolPart('tool-older', 'assistant-older')])
-    const nextEntry = buildVisibleMessageEntries([older, first, second])[0]
+  it('preserves per-step metadata without merging assistant messages', () => {
+    const first = createAssistantMessage('assistant-1', [createToolPart('tool-1', 'assistant-1')], 10, 20)
+    first.agent = 'build'
+    first.model = { id: 'model-a', providerID: 'provider-1' }
+    first.cost = 0.25
+    first.tokens = { input: 10, output: 2, reasoning: 1, cache: { read: 3, write: 4 } }
+    first.snapshot = { start: 'start-1', files: ['src/a.ts'] }
 
-    expect(previousEntry.message.id).toBe('assistant-1')
-    expect(nextEntry.message.id).toBe('assistant-older')
-    expect(getVisibleMessageForkTargetId(previousEntry)).toBe('assistant-2')
-    expect(getVisibleMessageForkTargetId(nextEntry)).toBe('assistant-2')
+    const second = createAssistantMessage('assistant-2', [createToolPart('tool-2', 'assistant-2')], 30, 40)
+    second.agent = 'plan'
+    second.model = { id: 'model-b', providerID: 'provider-1' }
+    second.cost = 0.5
+    second.tokens = { input: 20, output: 4, reasoning: 2, cache: { read: 5, write: 6 } }
+    second.snapshot = { end: 'end-2', files: ['src/b.ts', 'src/a.ts'] }
+
+    const entries = buildVisibleMessageEntries([first, second])
+    expect(entries).toHaveLength(2)
+    const firstEntry = assistantOf(entries[0].message)
+    const secondEntry = assistantOf(entries[1].message)
+
+    expect(firstEntry.tokens).toEqual(first.tokens)
+    expect(firstEntry.cost).toBe(0.25)
+    expect(firstEntry.snapshot).toEqual(first.snapshot)
+    expect(firstEntry.time).toEqual({ created: 10, completed: 20 })
+    expect(secondEntry.tokens).toEqual(second.tokens)
+    expect(secondEntry.cost).toBe(0.5)
+    expect(secondEntry.snapshot).toEqual(second.snapshot)
+    expect(secondEntry.time).toEqual({ created: 30, completed: 40 })
+    expect(secondEntry.agent).toBe('plan')
+    expect(secondEntry.model.id).toBe('model-b')
   })
 
-  it('stabilizes merged visible message id when older tool history is prepended', () => {
+  it('reuses existing entries when older assistant history is prepended', () => {
     const first = createAssistantMessage('assistant-1', [createToolPart('tool-1', 'assistant-1')])
     const second = createAssistantMessage('assistant-2', [createToolPart('tool-2', 'assistant-2')])
     const previous = buildChatPageViewModel([first, second])
     const older = createAssistantMessage('assistant-older', [createToolPart('tool-older', 'assistant-older')])
     const next = buildChatPageViewModel([older, first, second], previous)
 
-    expect(previous.visibleMessages[0].id).toBe('assistant-1')
-    expect(next.visibleMessages[0].id).toBe('assistant-1')
-    expect(next.visibleMessageEntries[0].sourceIds).toEqual(['assistant-older', 'assistant-1', 'assistant-2'])
-    expect(contentOf(next.visibleMessages[0])).toHaveLength(3)
-    expect(next.pageRecords.map(page => page.key)).toEqual(previous.pageRecords.map(page => page.key))
+    expect(previous.visibleMessages.map(message => message.id)).toEqual(['assistant-1', 'assistant-2'])
+    expect(next.visibleMessages.map(message => message.id)).toEqual(['assistant-older', 'assistant-1', 'assistant-2'])
+    expect(next.visibleMessages[1]).toBe(previous.visibleMessages[0])
+    expect(next.visibleMessages[2]).toBe(previous.visibleMessages[1])
   })
 
   it('keeps aborted assistant messages that already have renderable parts', () => {
@@ -295,7 +319,6 @@ describe('buildChatPageViewModel', () => {
     expect(next.pageRecords[1]).toBe(first.pageRecords[1])
     expect(next.outlineSourceEntries).toBe(first.outlineSourceEntries)
     expect(next.outlineOwnerByMessageId).toBe(first.outlineOwnerByMessageId)
-    expect(next.forkTargetIdMap).toBe(first.forkTargetIdMap)
     expect(next.turnDurationMap).toBe(first.turnDurationMap)
   })
 
@@ -521,6 +544,28 @@ describe('buildTurnLatestAssistantIdSet', () => {
     expect(latest.has('assistant-1')).toBe(false)
     expect(latest.has('assistant-2')).toBe(true)
     expect(latest.has('assistant-3')).toBe(true)
+  })
+
+  it('starts a new assistant segment after a standalone shell message', () => {
+    const messages: SessionMessageInfo[] = [
+      createUserMessage('user-1', 1000),
+      createAssistantMessage('assistant-1', [], 1001, 1200),
+      {
+        id: 'shell-1',
+        type: 'shell',
+        shellID: 'sh_1',
+        command: 'pwd',
+        status: 'exited',
+        exit: 0,
+        time: { created: 1300 },
+      } as SessionMessageInfo,
+      createAssistantMessage('assistant-2', [], 1400, 1500),
+    ]
+
+    const latest = buildTurnLatestAssistantIdSet(messages)
+
+    expect(latest.has('assistant-1')).toBe(true)
+    expect(latest.has('assistant-2')).toBe(true)
   })
 })
 
@@ -800,6 +845,27 @@ describe('buildProcessTimeline', () => {
     expect(timeline.map(item => item.key)).toEqual(['user-1', 'agent-switch', 'process-shell:user-1', 'skill-1'])
   })
 
+  it('keeps mid-turn notices in order inside the process shell children', () => {
+    const agentSwitch = {
+      id: 'agent-switch',
+      type: 'agent-switched',
+      agent: 'plan',
+      time: { created: 1003 },
+    } as SessionMessageInfo
+    const first = createAssistantMessage('assistant-1', [createToolPart('tool-1', 'assistant-1')], 1001, 1002)
+    const second = createAssistantMessage('assistant-2', [createToolPart('tool-2', 'assistant-2')], 1004, 1005)
+    const messages = [createUserMessage('user-1', 1000), first, agentSwitch, second]
+
+    const timeline = timelineOf(messages)
+
+    expect(timeline.map(item => item.key)).toEqual(['user-1', 'process-shell:user-1'])
+    const shell = timeline[1]
+    expect(shell.kind).toBe('process-shell')
+    if (shell.kind === 'process-shell') {
+      expect(shell.children.map(child => child.message.id)).toEqual(['assistant-1', 'agent-switch', 'assistant-2'])
+    }
+  })
+
   it('renders a compaction message as its own timeline row', () => {
     // 回归：compaction 既不是 assistant 也不是 notice，早先被 timeline 构建直接跳过，
     // 导致服务端明明压缩了、UI 刷新也看不到任何压缩记录。
@@ -954,6 +1020,22 @@ describe('buildProcessTimeline', () => {
     expect(timeline.some(item => item.kind === 'message' && item.key === 'idle-1')).toBe(false)
   })
 
+  it('drops a failed idle once a later assistant makes it no longer the last step', () => {
+    const failedIdle = {
+      id: 'idle-1',
+      type: 'idle',
+      outcome: 'failed',
+      error: { type: 'provider', message: 'transient failure' },
+      time: { created: 1002 },
+    } as SessionMessageInfo
+    const laterAssistant = createAssistantMessage('assistant-1', [createTextPart('text-1', 'assistant-1', 'recovered')], 1003, 1004)
+
+    const timeline = timelineOf([createUserMessage('user-1', 1000), failedIdle, laterAssistant])
+
+    expect(timeline.some(item => item.kind === 'message' && item.key === 'idle-1')).toBe(false)
+    expect(timeline.some(item => item.key === 'process-shell:user-1' || item.key === 'assistant-1')).toBe(true)
+  })
+
   it('still shows the idle error card when the assistant error was an interruption', () => {
     // assistant 是被中断的（abort）→ 不算「已显示错误」，idle 卡片仍要渲染
     const aborted = createAssistantMessage(
@@ -979,6 +1061,36 @@ describe('buildProcessTimeline', () => {
     })
 
     expect(timeline.some(item => item.kind === 'message' && item.key === 'idle-1')).toBe(true)
+  })
+
+  it('suppresses failed idle after a failed compaction, unless the compaction was interrupted', () => {
+    const failedCompaction = {
+      id: 'compaction-failed',
+      type: 'compaction',
+      status: 'failed',
+      reason: 'auto',
+      error: { type: 'compaction.failed', message: 'failed' },
+      time: { created: 1003 },
+    } as SessionMessageInfo
+    const failedIdle = {
+      id: 'idle-1',
+      type: 'idle',
+      outcome: 'failed',
+      error: { type: 'provider', message: 'boom' },
+      time: { created: 1004 },
+    } as SessionMessageInfo
+
+    const suppressed = timelineOf([createUserMessage('user-1', 1000), failedCompaction, failedIdle])
+    expect(suppressed.some(item => item.kind === 'message' && item.key === 'compaction-failed')).toBe(true)
+    expect(suppressed.some(item => item.kind === 'message' && item.key === 'idle-1')).toBe(false)
+
+    const interruptedCompaction = {
+      ...failedCompaction,
+      id: 'compaction-interrupted',
+      error: { type: 'compaction.interrupted', message: 'interrupted' },
+    } as SessionMessageInfo
+    const kept = timelineOf([createUserMessage('user-1', 1000), interruptedCompaction, failedIdle])
+    expect(kept.some(item => item.kind === 'message' && item.key === 'idle-1')).toBe(true)
   })
 
   it('ignores succeeded idle markers', () => {

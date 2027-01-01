@@ -87,6 +87,8 @@
     "noGit": "未检测到 Git 仓库",
     "noGitHint": "初始化后就可以跟踪会话变更和本轮变更",
     "initGit": "初始化 Git 仓库",
+    "initializingGit": "初始化中...",
+    "failedToInitGit": "初始化 Git 仓库失败",
     "fileCount_other": "{{count}} 个文件",
     "fileCountCompact": "{{count}}f",
     "gitScope": "Git 变更",

@@ -31,7 +31,6 @@ describe('computeSessionStats', () => {
         reason: 'auto',
         model: { id: 'model', providerID: 'provider' },
         summary: 'short summary',
-        recent: '',
       },
     ]
 

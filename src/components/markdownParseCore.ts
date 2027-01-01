@@ -43,6 +43,33 @@ export function getWindowsAbsolutePath(value: string): string | null {
   return /^[A-Za-z]:[\\/]/.test(decoded) ? decoded : null
 }
 
+/** 常见代码 / 文档文件后缀：用于区分工作区相对路径和 `example.com` 这类没写协议的外链 */
+const FILE_LIKE_EXTENSION =
+  /\.(?:[cm]?[jt]sx?|jsonc?|mdx?|txt|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|vue|svelte|astro|css|scss|sass|less|html?|xml|ya?ml|toml|ini|sh|bash|zsh|fish|ps1|sql|graphql|gql|proto|diff|patch|log|lock|env|ipynb|csv|tsv|svg|png|jpe?g|gif|webp|pdf)$/i
+
+/**
+ * 从 Markdown 链接里解析出可在工作区预览的文件路径。
+ *
+ * - Windows 绝对路径（含 `file:///C:/...` 之外的裸盘符写法）沿用既有规则；
+ * - 相对路径只在明显是文件时命中：`./`、`../`、带目录分隔符，或常见文件后缀。
+ *   不这样限制会把 `docs`、`example.com` 这类普通站内/站外相对 URL 误当本地文件；
+ * - 去掉 `#fragment` / `?query`（行号锚点不做解析，至少能打开目标文件）。
+ */
+export function getLocalFilePath(href?: string): string | null {
+  if (!href) return null
+  const withoutHash = href.trim().split('#', 1)[0] ?? ''
+  const withoutQuery = withoutHash.split('?', 1)[0] ?? ''
+  if (!withoutQuery) return null
+  const decoded = decodeHref(withoutQuery)
+  if (/^[A-Za-z]:[\\/]/.test(decoded)) return decoded
+  const normalized = decoded.replace(/\\/g, '/')
+  if (normalized.startsWith('/') || normalized.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(normalized)) return null
+  if (normalized.startsWith('./') || normalized.startsWith('../') || normalized.includes('/') || FILE_LIKE_EXTENSION.test(normalized)) {
+    return normalized.startsWith('./') ? normalized.slice(2) : normalized
+  }
+  return null
+}
+
 export function encodeLocalFileHref(filePath: string): string {
   return `${LOCAL_FILE_LINK_PREFIX}${encodeURIComponent(filePath)}`
 }
@@ -450,7 +477,7 @@ function createMarkdownHtmlRenderer(isReasoning: boolean, renderHtml: boolean) {
   renderer.link = function ({ href, title, tokens }) {
     const content = this.parser.parseInline(tokens)
     if (isUnsafeHref(href)) return `${content} [blocked]`
-    const localPath = decodeLocalFileHref(href) ?? getWindowsAbsolutePath(href)
+    const localPath = decodeLocalFileHref(href) ?? getLocalFilePath(href)
     const normalizedHref = localPath ? encodeLocalFileHref(localPath) : href
     const className = isReasoning
       ? 'text-[length:var(--fs-sm)] font-medium text-accent-main-200/80 hover:text-accent-main-200 underline underline-offset-2 transition-colors'

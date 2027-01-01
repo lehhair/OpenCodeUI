@@ -89,10 +89,14 @@ vi.mock('./parts', () => ({
     <div data-testid="path-part">{reference.name}</div>
   ),
   StepFinishPartView: () => null,
-  RetryPartView: () => null,
+  RetryPartView: ({ retry }: { retry: { attempt: number } }) => (
+    <div data-testid="retry-part">retry {retry.attempt}</div>
+  ),
   CompactionPartView: ({ message }: { message: { status?: string } }) =>
     message.status ? <div>History compacted</div> : null,
-  MessageErrorView: () => null,
+  MessageErrorView: ({ error }: { error: { message: string } }) => (
+    <div data-testid="message-error">{error.message}</div>
+  ),
 }))
 
 /**
@@ -158,6 +162,90 @@ describe('MessageRenderer assistant fork', () => {
     expect(screen.queryByRole('button', { name: /copy/i })).toBeNull()
   })
 
+  it('renders an interrupted assistant error as a divider instead of an error card', () => {
+    const message = createAssistantMessage([textContent('partial reply')], 2)
+    message.error = { type: 'MessageAbortedError', message: 'Aborted' }
+
+    render(<MessageRenderer message={message} />)
+
+    expect(screen.getByRole('separator')).toBeInTheDocument()
+  })
+
+  it('shows the error of the latest assistant even when only process content exists', () => {
+    const message = createAssistantMessage(
+      [
+        {
+          type: 'tool',
+          id: 'tool-1',
+          name: 'read',
+          state: { status: 'completed', input: {}, content: [{ type: 'text', text: 'ok' }] },
+          time: { created: 1 },
+        } as AssistantContent,
+      ],
+      2,
+    )
+    message.error = { type: 'provider', message: 'boom' }
+
+    render(<MessageRenderer message={message} processContentScope="process" isTurnLatestAssistant />)
+
+    expect(screen.getByTestId('message-error')).toHaveTextContent('boom')
+  })
+
+  it('shows the error of an empty latest assistant rendered in process scope', () => {
+    const message = createAssistantMessage([], 2)
+    message.error = { type: 'provider', message: 'boom' }
+
+    render(<MessageRenderer message={message} processContentScope="process" isTurnLatestAssistant />)
+
+    expect(screen.getByTestId('message-error')).toHaveTextContent('boom')
+  })
+
+  it('hides error and retry on earlier assistants of a turn', () => {
+    const message = createAssistantMessage([textContent('step 1')], 2)
+    message.error = { type: 'provider', message: 'earlier failure' }
+    message.retry = { attempt: 1, message: 'retrying' } as never
+
+    render(<MessageRenderer message={message} processContentScope="inline" isTurnLatestAssistant={false} />)
+
+    expect(screen.queryByTestId('message-error')).toBeNull()
+    expect(screen.queryByTestId('retry-part')).toBeNull()
+  })
+
+  it('hides the process copy of an issue when the final copy owns it', () => {
+    const message = createAssistantMessage([textContent('answer')], 2)
+    message.error = { type: 'provider', message: 'boom' }
+    message.retry = { attempt: 1, message: 'retrying' } as never
+
+    render(
+      <MessageRenderer
+        message={message}
+        processContentScope="process"
+        isTurnLatestAssistant
+        messageIssueVisible={false}
+      />,
+    )
+
+    expect(screen.queryByTestId('message-error')).toBeNull()
+    expect(screen.queryByTestId('retry-part')).toBeNull()
+  })
+
+  it('keeps the interrupted divider on an earlier assistant', () => {
+    const message = createAssistantMessage([textContent('partial')], 2)
+    message.error = { type: 'MessageAbortedError', message: 'Aborted' }
+
+    render(<MessageRenderer message={message} processContentScope="inline" isTurnLatestAssistant={false} />)
+
+    expect(screen.getByRole('separator')).toBeInTheDocument()
+  })
+
+  it('shows retry only for the latest assistant', () => {
+    const message = createAssistantMessage([], 2)
+    message.retry = { attempt: 2, message: 'retrying' } as never
+
+    render(<MessageRenderer message={message} processContentScope="process" isTurnLatestAssistant />)
+    expect(screen.getByTestId('retry-part')).toHaveTextContent('retry 2')
+  })
+
   it('renders compaction messages as a standalone message', () => {
     const message: SessionMessageInfo = {
       type: 'compaction',
@@ -165,7 +253,6 @@ describe('MessageRenderer assistant fork', () => {
       status: 'completed',
       reason: 'auto',
       summary: 'summary',
-      recent: 'recent',
       time: { created: 1 },
     }
 

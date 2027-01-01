@@ -55,9 +55,14 @@ export function QuestionRenderer({ part, data }: ToolRendererProps) {
     return null
   }
 
-  // 用户跳过 / error 不渲染
-  if (data.error || state.status === 'error') {
-    return null
+  // 工具失败时把错误正文展示出来（与 DefaultRenderer 的错误区一致）
+  if (state.status === 'error') {
+    const errorText = data.error || state.error.message
+    return (
+      <div className="rounded-md border border-danger-100/30 bg-danger-100/5 px-3 py-2 text-[length:var(--fs-sm)] leading-5 text-danger-100 whitespace-pre-wrap break-words">
+        {errorText}
+      </div>
+    )
   }
 
   if (qaList.length === 0) {

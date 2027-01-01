@@ -33,7 +33,6 @@ import { QueueBubbles } from './QueueBubbles'
 import type { QueuedUserPrompt, QueuedCompaction } from '../../store/inboxStore'
 import {
   buildVisibleMessageEntries,
-  getVisibleMessageForkTargetId,
   type VisibleMessageEntry,
 } from './chatAreaVisibility'
 import { AT_BOTTOM_THRESHOLD_PX } from '../../constants'
@@ -88,7 +87,6 @@ interface ChatAreaProps {
   messages: SessionMessageInfo[]
   visibleMessageEntries?: VisibleMessageEntry[]
   visibleMessages?: SessionMessageInfo[]
-  forkTargetIdMap?: Map<string, string | undefined>
   turnDurationMap?: Map<string, number>
   turnLatestAssistantIds?: Set<string>
   sessionId?: string | null
@@ -139,11 +137,12 @@ interface MessageBodyProps {
   onUndo?: (userMessageId: string) => void
   onFork?: (message: SessionMessageInfo, forkMessageId?: string) => void | Promise<void>
   canUndo?: boolean
-  forkMessageId?: string
   turnDuration?: number
   isTurnLatestAssistant?: boolean
   allowStreamingLayoutAnimation: boolean
   processContentScope?: 'all' | 'process' | 'final' | 'inline'
+  /** 本条渲染是否负责消息级错误/重试（同一消息拆成壳内 + final 两份时只由一份负责） */
+  messageIssueVisible?: boolean
   /** step 完成信息是否由本实例渲染（壳内那截且壳外还有一份时传 false） */
   stepFinishVisible?: boolean
   /** 回合文件变更摘要（渲染在正文末尾、step 信息之前） */
@@ -158,11 +157,11 @@ const MessageBody = memo(function MessageBody({
   onUndo,
   onFork,
   canUndo,
-  forkMessageId,
   turnDuration,
   isTurnLatestAssistant,
   allowStreamingLayoutAnimation,
   processContentScope = 'all',
+  messageIssueVisible = true,
   stepFinishVisible,
   turnDiff,
   sessionId,
@@ -182,7 +181,7 @@ const MessageBody = memo(function MessageBody({
     <div
       ref={registerNode}
       data-message-id={messageId}
-      data-anchor-source-id={forkMessageId ?? messageId}
+      data-anchor-source-id={messageId}
     >
       <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
         <div className={`message-renderer-shell min-w-0 group ${!isUser ? 'w-full' : ''}`}>
@@ -192,10 +191,10 @@ const MessageBody = memo(function MessageBody({
             turnDuration={turnDuration}
             isTurnLatestAssistant={isTurnLatestAssistant}
             processContentScope={processContentScope}
+            messageIssueVisible={messageIssueVisible}
             stepFinishVisible={stepFinishVisible}
             onUndo={undoable ? onUndo : undefined}
             onFork={onFork}
-            forkMessageId={forkMessageId}
             canUndo={undoable ? canUndo : undefined}
             turnDiff={turnDiff}
             sessionId={sessionId}
@@ -218,7 +217,6 @@ interface RowProps {
   onUndo?: (userMessageId: string) => void
   onFork?: (message: SessionMessageInfo, forkMessageId?: string) => void | Promise<void>
   canUndo?: boolean
-  forkMap: Map<string, string | undefined>
   turnDurationMap: Map<string, number>
   turnLatestAssistantIds: Set<string>
   allowStreamingLayoutAnimation: boolean
@@ -238,7 +236,6 @@ const VirtualRow = memo(
     onUndo,
     onFork,
     canUndo,
-    forkMap,
     turnDurationMap,
     turnLatestAssistantIds,
     allowStreamingLayoutAnimation,
@@ -276,7 +273,6 @@ const VirtualRow = memo(
               onUndo={onUndo}
               onFork={onFork}
               canUndo={canUndo}
-              forkMessageId={forkMap.get(item.message.id)}
               turnDuration={turnDurationMap.get(item.message.id)}
               isTurnLatestAssistant={
                 isAssistantMessage(item.message) ? turnLatestAssistantIds.has(item.message.id) : undefined
@@ -304,11 +300,11 @@ const VirtualRow = memo(
                       onUndo={onUndo}
                       onFork={onFork}
                       canUndo={canUndo}
-                      forkMessageId={forkMap.get(child.message.id)}
                       turnDuration={turnDurationMap.get(child.message.id)}
                       isTurnLatestAssistant={turnLatestAssistantIds.has(child.message.id)}
                       allowStreamingLayoutAnimation={allowStreamingLayoutAnimation}
                       processContentScope={child.processContentScope}
+                      messageIssueVisible={item.finalMessage?.id !== child.message.id}
                       // 这条消息的正文还在壳外单独渲染一份 → step 完成信息由壳外那份负责
                       stepFinishVisible={item.finalMessage?.id !== child.message.id}
                     />
@@ -322,7 +318,6 @@ const VirtualRow = memo(
                     onUndo={onUndo}
                     onFork={onFork}
                     canUndo={canUndo}
-                    forkMessageId={forkMap.get(item.finalMessage.id)}
                     turnDuration={turnDurationMap.get(item.finalMessage.id)}
                     isTurnLatestAssistant
                     allowStreamingLayoutAnimation={allowStreamingLayoutAnimation}
@@ -359,7 +354,6 @@ const VirtualRow = memo(
     prev.onUndo === next.onUndo &&
     prev.onFork === next.onFork &&
     prev.canUndo === next.canUndo &&
-    prev.forkMap === next.forkMap &&
     prev.turnDurationMap === next.turnDurationMap &&
     prev.turnLatestAssistantIds === next.turnLatestAssistantIds &&
     prev.allowStreamingLayoutAnimation === next.allowStreamingLayoutAnimation &&
@@ -376,7 +370,6 @@ export const ChatArea = memo(
         messages,
         visibleMessages: visibleMessagesProp,
         visibleMessageEntries: visibleMessageEntriesProp,
-        forkTargetIdMap: forkTargetIdMapProp,
         turnDurationMap: turnDurationMapProp,
         turnLatestAssistantIds: turnLatestAssistantIdsProp,
         sessionId,
@@ -424,10 +417,6 @@ export const ChatArea = memo(
       const visibleMessages = useMemo(
         () => visibleMessagesProp ?? entries.map(e => e.message),
         [entries, visibleMessagesProp],
-      )
-      const forkMap = useMemo(
-        () => forkTargetIdMapProp ?? new Map(entries.map(e => [e.message.id, getVisibleMessageForkTargetId(e)])),
-        [forkTargetIdMapProp, entries],
       )
       const turnDurationMap = useMemo(
         () => turnDurationMapProp ?? buildTurnDurationMap(messages, visibleMessages),
@@ -1275,7 +1264,6 @@ export const ChatArea = memo(
                     onUndo={onUndo}
                     onFork={onFork}
                     canUndo={canUndo}
-                    forkMap={forkMap}
                     turnDurationMap={turnDurationMap}
                     turnLatestAssistantIds={turnLatestAssistantIds}
                     allowStreamingLayoutAnimation={allowStreamingLayoutAnimation}

@@ -2,8 +2,7 @@
   "showLess": "收起",
   "showAll": "全部显示",
   "showMore": "展开",
-  "hideSystemContext": "隐藏",
-  "showSystemContext": "显示系统上下文 ({{count}})",
+  "interrupted": "已中断",
   "undoFromHere": "从此处撤销",
   "forkFromHere": "从此处分叉",
   "forkingFromHere": "正在分叉...",
@@ -12,7 +11,6 @@
   "processing": "处理中...",
   "processingWithDuration": "处理中 {{duration}}",
   "tokens": "token",
-  "tokensK": "{{count}}k token",
   "defaultRenderer": {
     "input": "Input",
     "error": "Error",
@@ -83,10 +81,6 @@
     "failedAllSuffix": "（全部失败）",
     "moreActions": "等 {{count}} 项操作"
   },
-  "todo": {
-    "tasks": "任务",
-    "completedCount": "{{completed}}/{{total}}"
-  },
   "task": {
     "subtask": "Subtask",
     "result": "Result",
@@ -128,14 +122,6 @@
     "instructionsUpdatedDetail": "指令已更新 · {{sources}}",
     "restart": "重启后继续执行",
     "compactionQueued": "上下文压缩已排队"
-  },
-  "subtask": {
-    "running": "运行中",
-    "done": "Done",
-    "error": "Error",
-    "enter": "Enter",
-    "task": "Task",
-    "viewFullSession": "查看完整会话"
   },
   "stepFinish": {
     "inputTokens": "Input: {{input}}",

@@ -4,7 +4,6 @@ import { isAssistantMessage, isUserMessage, userMessageText, type SessionMessage
 import { buildOutlineSourceEntries, type OutlineSourceEntry } from '../../components/outlineIndexModel'
 import {
   buildVisibleMessageEntries,
-  getVisibleMessageForkTargetId,
   type VisibleMessageEntry,
 } from './chatAreaVisibility'
 import {
@@ -22,7 +21,6 @@ export interface ChatPageViewModel {
   pageRecords: StableChatPage[]
   outlineSourceEntries: OutlineSourceEntry[]
   outlineOwnerByMessageId: Map<string, string>
-  forkTargetIdMap: Map<string, string | undefined>
   turnDurationMap: Map<string, number>
   turnLatestAssistantIds: Set<string>
   /** 内部结构共享用，不参与渲染（流式时避免每帧重建大纲） */
@@ -102,65 +100,19 @@ function sameMessageShape(a: SessionMessageInfo, b: SessionMessageInfo): boolean
 }
 
 function sameVisibleEntry(a: VisibleMessageEntry, b: VisibleMessageEntry) {
-  return sameStringList(a.sourceIds, b.sourceIds) && sameMessageShape(a.message, b.message)
-}
-
-function sourceIdsOverlap(a: readonly string[], b: readonly string[]) {
-  if (a.length === 0 || b.length === 0) return false
-  if (a.length <= b.length) return a.every(id => b.includes(id))
-  return b.every(id => a.includes(id))
-}
-
-/**
- * 合并 tool 链在 prepend 更老消息后，可见 message.id 可能从链头换成更老的头。
- * 这里沿用旧链的可见 id，避免 DOM key / page 序列被整段打散。
- */
-function stabilizeMergedVisibleEntries(
-  previous: VisibleMessageEntry[] | undefined,
-  next: VisibleMessageEntry[],
-): VisibleMessageEntry[] {
-  if (!previous?.length) return next
-
-  let changed = false
-  const entries = next.map(entry => {
-    if (entry.sourceIds.length <= 1) return entry
-
-    const previousEntry = previous.find(
-      candidate =>
-        candidate.sourceIds.length > 1 &&
-        (candidate.message.id === entry.message.id || sourceIdsOverlap(candidate.sourceIds, entry.sourceIds)),
-    )
-    if (!previousEntry) return entry
-    if (previousEntry.message.id === entry.message.id) return entry
-    // 旧视图模型沿用旧链的 info、取新链的 parts / isStreaming；
-    // v2 等价做法：沿用旧消息本体（id 等），取新消息的 content 与 time
-    if (!isAssistantMessage(previousEntry.message) || !isAssistantMessage(entry.message)) return entry
-
-    changed = true
-    return {
-      sourceIds: entry.sourceIds,
-      message: {
-        ...previousEntry.message,
-        content: entry.message.content,
-        time: entry.message.time,
-      },
-    }
-  })
-
-  return changed ? entries : next
+  return sameMessageShape(a.message, b.message)
 }
 
 function reuseVisibleMessageEntries(
   previous: VisibleMessageEntry[] | undefined,
   next: VisibleMessageEntry[],
 ): VisibleMessageEntry[] {
-  const stabilized = stabilizeMergedVisibleEntries(previous, next)
-  if (!previous?.length) return stabilized
+  if (!previous?.length) return next
 
   // 按 message id 复用，prepend/append 后旧条目仍可保住引用，避免整表页重建
   const previousById = new Map(previous.map(entry => [entry.message.id, entry]))
-  let contentChanged = previous.length !== stabilized.length
-  const entries = stabilized.map((entry, index) => {
+  let contentChanged = previous.length !== next.length
+  const entries = next.map((entry, index) => {
     if (previous[index]?.message.id !== entry.message.id) contentChanged = true
     const previousEntry = previousById.get(entry.message.id)
     if (previousEntry && sameVisibleEntry(previousEntry, entry)) return previousEntry
@@ -217,10 +169,6 @@ function reusePageRecords(previous: StableChatPage[] | undefined, next: StableCh
   return !changed && previous.length === pages.length ? previous : pages
 }
 
-function buildForkTargetIdMap(entries: VisibleMessageEntry[]) {
-  return new Map(entries.map(entry => [entry.message.id, getVisibleMessageForkTargetId(entry)]))
-}
-
 function reuseMap<K, V>(previous: Map<K, V> | undefined, next: Map<K, V>) {
   if (!previous || previous.size !== next.size) return next
   for (const [key, value] of next) {
@@ -247,7 +195,6 @@ export function buildChatPageViewModel(
     buildVisibleMessageEntries(messages, { showNotices }),
   )
   const visibleMessages = visibleMessagesFromEntries(previous?.visibleMessages, visibleMessageEntries)
-  const forkTargetIdMap = reuseMap(previous?.forkTargetIdMap, buildForkTargetIdMap(visibleMessageEntries))
   const outlineModel = getStableOutlineModel(visibleMessages, previous?.outlineModel)
   const turnDurationMap = reuseMap(previous?.turnDurationMap, buildTurnDurationMap(messages, visibleMessages))
   const turnLatestAssistantIds = reuseSet(
@@ -274,7 +221,6 @@ export function buildChatPageViewModel(
     outlineModel,
     outlineSourceEntries: outlineModel.entries,
     outlineOwnerByMessageId: outlineModel.ownerByMessageId,
-    forkTargetIdMap,
     turnDurationMap,
     turnLatestAssistantIds,
   }

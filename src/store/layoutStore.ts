@@ -352,20 +352,7 @@ export class LayoutStore {
 
   private persistPanelLayout() {
     try {
-      const persisted: PersistedPanelLayout = {
-        version: 1,
-        panelTabs: this.state.panelTabs
-          .filter((tab): tab is PanelTab & { type: PersistedPanelTabType } => tab.type !== 'terminal')
-          .map(tab => ({
-            id: tab.id,
-            type: tab.type,
-            position: tab.position,
-            title: tab.title,
-          })),
-        activeTabId: { ...this.state.activeTabId },
-        rightPanelOpen: this.state.rightPanelOpen,
-        bottomPanelOpen: this.state.bottomPanelOpen,
-      }
+      const persisted = buildPersistedPanelLayout(this.state)
       localStorage.setItem(STORAGE_KEY_PANEL_LAYOUT, JSON.stringify(persisted))
     } catch {
       // ignore
@@ -1241,6 +1228,8 @@ export interface LayoutBackup {
   sidebarShowChildSessions: boolean
   sidebarKeepGlobalOnOpen: boolean
   wakeLock: boolean
+  terminalCopyOnSelect: boolean
+  terminalRightClickPaste: boolean
   rightPanelWidth: number
   bottomPanelHeight: number
   panelLayout: PersistedPanelLayout
@@ -1286,6 +1275,8 @@ export function exportLayoutBackup(): LayoutBackup {
     sidebarShowChildSessions: state.sidebarShowChildSessions,
     sidebarKeepGlobalOnOpen: state.sidebarKeepGlobalOnOpen,
     wakeLock: state.wakeLock,
+    terminalCopyOnSelect: state.terminalCopyOnSelect,
+    terminalRightClickPaste: state.terminalRightClickPaste,
     rightPanelWidth: state.rightPanelWidth,
     bottomPanelHeight: state.bottomPanelHeight,
     panelLayout: buildPersistedPanelLayout(state),
@@ -1321,6 +1312,8 @@ export function importLayoutBackup(raw: unknown): void {
   localStorage.setItem(STORAGE_KEY_SIDEBAR_SHOW_CHILD_SESSIONS, String(parsed?.sidebarShowChildSessions === true))
   localStorage.setItem(STORAGE_KEY_SIDEBAR_KEEP_GLOBAL_ON_OPEN, String(parsed?.sidebarKeepGlobalOnOpen === true))
   localStorage.setItem(STORAGE_KEY_WAKE_LOCK, String(parsed?.wakeLock === true))
+  localStorage.setItem(STORAGE_KEY_TERMINAL_COPY_ON_SELECT, String(parsed?.terminalCopyOnSelect === true))
+  localStorage.setItem(STORAGE_KEY_TERMINAL_RIGHT_CLICK_PASTE, String(parsed?.terminalRightClickPaste === true))
   localStorage.setItem(STORAGE_KEY_RIGHT_PANEL_WIDTH, String(rightPanelWidth))
   localStorage.setItem(STORAGE_KEY_BOTTOM_PANEL_HEIGHT, String(bottomPanelHeight))
   localStorage.setItem(STORAGE_KEY_PANEL_LAYOUT, JSON.stringify(panelLayout))

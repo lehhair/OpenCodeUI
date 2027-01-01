@@ -735,6 +735,13 @@ export function buildTurnLatestAssistantIdSet(visibleMessages: SessionMessageInf
       currentLatestAssistantId = null
       continue
     }
+    // 独立 shell 消息开启新段：它之前的 assistant 仍是上一段最后一步，
+    // 之后的 assistant 属于新段，错误归属不能跨过 shell 吞掉前一段。
+    if (message.type === 'shell') {
+      commitTurn()
+      currentLatestAssistantId = null
+      continue
+    }
     if (isAssistantMessage(message)) {
       currentLatestAssistantId = message.id
     }
@@ -1001,6 +1008,8 @@ export function buildProcessTimeline(
      * 不结束回合分组（重试的后续 assistant 仍归本回合），回合转换时追加成错误卡片。
      */
     failedIdle?: SessionMessageInfo
+    /** failedIdle 出现时的 assistant 数量：之后再出现 assistant，它已不是最后一步 */
+    failedIdleAssistantCount?: number
     /**
      * 这个袋子被独立行（压缩 / shell 命令）打断。
      * 被打断的回合不能再挂「进行中」——后面接着的输出已经不属于它了。
@@ -1021,6 +1030,11 @@ export function buildProcessTimeline(
   let lastUserTurn: TurnBag | null = null
   /** 下一次创建无 user 袋子时，是否接在压缩行后面（续写段） */
   let expectContinuation = false
+  /**
+   * 官方 projection：失败且非中断的 compaction 后紧跟 failed idle 时，
+   * 压缩行本身已经展示了错误，不再重复挂一张 idle 错误卡。
+   */
+  let suppressFailedIdleAfterCompaction = false
   const flushTurn = () => {
     if (!current) return
     turns.push(current)
@@ -1063,9 +1077,13 @@ export function buildProcessTimeline(
       if (current) current.terminatedByStandalone = true
       flushTurn()
       turns.push({ user: null, assistants: [], notices: [], standalone: message })
+      suppressFailedIdleAfterCompaction =
+        message.status === 'failed' && !isInterruptedError(message.error)
       expectContinuation = true
       continue
     }
+    if (suppressFailedIdleAfterCompaction && isFailedIdleMessage(message)) continue
+    suppressFailedIdleAfterCompaction = false
     // 提示行：跟当前回合走（官方放进 turn 的 entries），没有回合就开一个平铺段
     if (isNoticeMessage(message)) {
       const turn = ensureTurn(expectContinuation)
@@ -1079,6 +1097,7 @@ export function buildProcessTimeline(
       const turn = ensureTurn(expectContinuation)
       expectContinuation = false
       turn.failedIdle = message
+      turn.failedIdleAssistantCount = turn.assistants.length
       continue
     }
     if (!isAssistantMessage(message)) continue
@@ -1148,15 +1167,23 @@ export function buildProcessTimeline(
   const appendFailedIdle = (turn: TurnBag) => {
     const failedIdle = turn.failedIdle
     if (!failedIdle) return
+    // 官方只在 idle 仍是回合最后一步时渲染错误；后续 assistant 已接手，
+    // 之前的 failed idle 不能再作为回合结尾的错误卡出现。
+    if (turn.failedIdleAssistantCount !== turn.assistants.length) return
     const last = turn.assistants.at(-1)
     if (last?.error && !isInterruptedError(last.error)) return
     items.push({ kind: 'message', key: failedIdle.id, message: failedIdle })
   }
 
-  /** 提示行跟随回合：0 的排在过程壳前，其余排在壳后 */
-  const emitNotices = (turn: TurnBag, beforeFirstAssistant: boolean) => {
+  /**
+   * 边界提示行：at=0 排在过程壳前，at=末尾 assistant 数排在壳后。
+   * 夹在步骤中间的提示行随过程壳 children 保持原位置（见 segmentChildren）。
+   */
+  const emitBoundaryNotices = (turn: TurnBag, boundary: 'before' | 'after', assistantCount: number) => {
     for (const notice of turn.notices) {
-      if ((notice.at === 0) === beforeFirstAssistant) {
+      const belongs =
+        boundary === 'before' ? notice.at === 0 : assistantCount > 0 && notice.at === assistantCount
+      if (belongs) {
         items.push({ kind: 'message', key: notice.message.id, message: notice.message })
       }
     }
@@ -1187,16 +1214,34 @@ export function buildProcessTimeline(
   const segmentChildren = (
     segmentAssistants: AssistantMessage[],
     active: boolean,
+    notices: TurnBag['notices'] = [],
   ): Array<{ message: SessionMessageInfo; processContentScope: 'process' | 'inline' }> => {
     const lastId = segmentAssistants[segmentAssistants.length - 1].id
     const children: Array<{ message: SessionMessageInfo; processContentScope: 'process' | 'inline' }> = []
+    // 0 与末尾的提示行走壳外边界；中间位置（1..n-1）按出现顺序插到对应 assistant 之前
+    const noticesByIndex = new Map<number, SessionMessageInfo[]>()
+    for (const notice of notices) {
+      if (notice.at <= 0 || notice.at >= segmentAssistants.length) continue
+      const list = noticesByIndex.get(notice.at) ?? []
+      list.push(notice.message)
+      noticesByIndex.set(notice.at, list)
+    }
+    const pushNoticesAt = (index: number) => {
+      for (const message of noticesByIndex.get(index) ?? []) {
+        children.push({ message, processContentScope: 'inline' })
+      }
+    }
     if (active) {
-      for (const m of segmentAssistants) {
+      for (let index = 0; index < segmentAssistants.length; index++) {
+        pushNoticesAt(index)
+        const m = segmentAssistants[index]
         children.push({ message: m, processContentScope: m.id === lastId ? 'process' : 'inline' })
       }
       return children
     }
-    for (const m of segmentAssistants) {
+    for (let index = 0; index < segmentAssistants.length; index++) {
+      pushNoticesAt(index)
+      const m = segmentAssistants[index]
       if (m.id === lastId) {
         if (messageHasProcess(m)) children.push({ message: m, processContentScope: 'process' })
       } else {
@@ -1218,7 +1263,7 @@ export function buildProcessTimeline(
 
     const assistants = turn.assistants
     if (!turn.user && assistants.length === 0) {
-      emitNotices(turn, true)
+      emitBoundaryNotices(turn, 'before', 0)
       appendFailedIdle(turn)
       continue
     }
@@ -1240,7 +1285,7 @@ export function buildProcessTimeline(
       const segmentTurnDiff =
         owner && lastContinuationByTurn.get(owner) === turn ? groupTurnDiff.get(owner) : undefined
 
-      emitNotices(turn, true)
+      emitBoundaryNotices(turn, 'before', assistants.length)
       items.push({
         kind: 'process-shell',
         key: `process-shell:${assistants[0].id}`,
@@ -1248,11 +1293,11 @@ export function buildProcessTimeline(
         startedAt,
         durationMs,
         isActive: segmentIsActive,
-        children: segmentChildren(assistants, segmentIsActive),
+        children: segmentChildren(assistants, segmentIsActive, turn.notices),
         finalMessage: finalOutside,
         turnDiff: segmentTurnDiff,
       })
-      emitNotices(turn, false)
+      emitBoundaryNotices(turn, 'after', assistants.length)
       appendFailedIdle(turn)
       continue
     }
@@ -1276,7 +1321,7 @@ export function buildProcessTimeline(
       continue
     }
 
-    emitNotices(turn, true)
+    emitBoundaryNotices(turn, 'before', assistants.length)
 
     const userId = turn.user.id
     const turnIsActive = activeUserId != null && userId === activeUserId
@@ -1286,7 +1331,7 @@ export function buildProcessTimeline(
     const durationMs = turnIsActive ? undefined : resolveTurnDurationMs(assistants, startedAt, turnDurationMap)
 
     // 进行中：全部进壳；结束：中间全进 + 末尾仅 process
-    const children = assistants.length > 0 ? segmentChildren(assistants, turnIsActive) : []
+    const children = assistants.length > 0 ? segmentChildren(assistants, turnIsActive, turn.notices) : []
 
     const finalOutside = !turnIsActive && finalAssistant && messageHasFinal(finalAssistant) ? finalAssistant : undefined
 
@@ -1341,7 +1386,7 @@ export function buildProcessTimeline(
       })
     }
 
-    emitNotices(turn, false)
+    emitBoundaryNotices(turn, 'after', assistants.length)
 
     appendFailedIdle(turn)
   }

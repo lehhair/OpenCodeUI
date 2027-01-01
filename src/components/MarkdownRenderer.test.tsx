@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MarkdownRenderer } from './MarkdownRenderer'
 import { themeStore } from '../store/themeStore'
 import { clearMermaidRenderCache } from './mermaidRenderCache'
+import { subscribeOpenLocalFile } from '../utils/localFileLink'
+import { SessionNavigationContext } from '../contexts/SessionNavigationContext'
+
+const SESSION_REFERENCE_A = 'ses_0123456789abcdefghijklmnop'
+const SESSION_REFERENCE_B = 'ses_abcdefghijklmnopqrstuvwxyz'
 
 const mermaidMocks = vi.hoisted(() => ({
   initialize: vi.fn(),
@@ -793,6 +798,118 @@ $$`
     const link = screen.getByRole('link', { name: 'file.ts' })
     expect(link).toHaveAttribute('href', `#opencode-local-file:${encodeURIComponent(filePath)}`)
     expect(link).toHaveAttribute('title', filePath)
+  })
+
+  it('requests the in-app preview when clicking a local path link on web', () => {
+    const filePath = 'C:/Users/test/project/file.ts'
+    const handler = vi.fn()
+    const unsubscribe = subscribeOpenLocalFile(handler)
+    try {
+      render(<MarkdownRenderer content={`[file.ts](${filePath})`} />)
+
+      fireEvent.click(screen.getByRole('link', { name: 'file.ts' }))
+
+      expect(handler).toHaveBeenCalledWith(filePath)
+    } finally {
+      unsubscribe()
+    }
+  })
+
+  it('links complete session IDs in prose and inline code when session navigation is available', () => {
+    const open = vi.fn()
+    const content = `Open ${SESSION_REFERENCE_A}, then \`${SESSION_REFERENCE_B}\`. See [${SESSION_REFERENCE_A}](https://example.com).`
+    const { container } = render(
+      <SessionNavigationContext.Provider value={{ navigateToSession: vi.fn(), openReferencedSession: open }}>
+        <MarkdownRenderer content={content} />
+      </SessionNavigationContext.Provider>,
+    )
+
+    const links = container.querySelectorAll<HTMLButtonElement>('button.markdown-session-link[data-session-id]')
+    expect([...links].map(button => button.dataset.sessionId)).toEqual([SESSION_REFERENCE_A, SESSION_REFERENCE_B])
+    expect(container.querySelector('a button')).toBeNull()
+
+    fireEvent.click(links[0])
+    fireEvent.click(links[1])
+    expect(open).toHaveBeenNthCalledWith(1, SESSION_REFERENCE_A)
+    expect(open).toHaveBeenNthCalledWith(2, SESSION_REFERENCE_B)
+  })
+
+  it('does not mark session IDs without session navigation context', () => {
+    const { container } = render(<MarkdownRenderer content={`Open ${SESSION_REFERENCE_A}`} />)
+
+    expect(container.querySelector('button[data-session-id]')).toBeNull()
+  })
+
+  it('links session IDs inside markdown table cells', () => {
+    const open = vi.fn()
+    const content = `| ref |\n| --- |\n| ${SESSION_REFERENCE_A} |\n| \`${SESSION_REFERENCE_B}\` |`
+    const { container } = render(
+      <SessionNavigationContext.Provider value={{ navigateToSession: vi.fn(), openReferencedSession: open }}>
+        <MarkdownRenderer content={content} />
+      </SessionNavigationContext.Provider>,
+    )
+
+    const links = container.querySelectorAll<HTMLButtonElement>('table button.markdown-session-link[data-session-id]')
+    expect([...links].map(button => button.dataset.sessionId)).toEqual([SESSION_REFERENCE_A, SESSION_REFERENCE_B])
+
+    fireEvent.click(links[0])
+    expect(open).toHaveBeenCalledWith(SESSION_REFERENCE_A)
+    expect(container.querySelector('table a button')).toBeNull()
+  })
+
+  it('keeps session links clickable after a streaming message completes', () => {
+    const open = vi.fn()
+    const content = `Open ${SESSION_REFERENCE_A}`
+    const view = render(
+      <SessionNavigationContext.Provider value={{ navigateToSession: vi.fn(), openReferencedSession: open }}>
+        <MarkdownRenderer content={content} isStreaming />
+      </SessionNavigationContext.Provider>,
+    )
+
+    view.rerender(
+      <SessionNavigationContext.Provider value={{ navigateToSession: vi.fn(), openReferencedSession: open }}>
+        <MarkdownRenderer content={content} />
+      </SessionNavigationContext.Provider>,
+    )
+
+    const link = view.container.querySelector<HTMLButtonElement>('button[data-session-id]')
+    expect(link).toHaveAttribute('data-session-id', SESSION_REFERENCE_A)
+    if (link) fireEvent.click(link)
+    expect(open).toHaveBeenCalledWith(SESSION_REFERENCE_A)
+  })
+
+  it('recognizes workspace-relative file links and strips line fragments', () => {
+    const handler = vi.fn()
+    const unsubscribe = subscribeOpenLocalFile(handler)
+    try {
+      render(<MarkdownRenderer content={'[guide](./docs/guide.md#L12)'} />)
+
+      const link = screen.getByRole('link', { name: 'guide' })
+      expect(link).toHaveAttribute('href', `#opencode-local-file:${encodeURIComponent('docs/guide.md')}`)
+      expect(link).not.toHaveAttribute('target')
+      expect(link).toHaveAttribute('title', 'docs/guide.md')
+
+      fireEvent.click(link)
+      expect(handler).toHaveBeenCalledWith('docs/guide.md')
+    } finally {
+      unsubscribe()
+    }
+  })
+
+  it('rewrites raw HTML workspace-relative file links', () => {
+    render(<MarkdownRenderer content={'<a href="docs/guide.md">guide</a>'} />)
+
+    const link = screen.getByRole('link', { name: 'guide' })
+    expect(link).toHaveAttribute('href', `#opencode-local-file:${encodeURIComponent('docs/guide.md')}`)
+    expect(link).not.toHaveAttribute('target')
+  })
+
+  it('does not mistake scheme-less external hosts for workspace files', () => {
+    render(<MarkdownRenderer content={'[site](example.com)'} />)
+
+    const link = screen.getByRole('link', { name: 'site' })
+    expect(link).toHaveAttribute('href', 'example.com')
+    expect(link).toHaveAttribute('target', '_blank')
   })
 
   it('keeps inline HTML structure inside markdown paragraphs', () => {
