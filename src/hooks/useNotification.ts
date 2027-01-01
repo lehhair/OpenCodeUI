@@ -11,6 +11,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { STORAGE_KEY_NOTIFICATIONS_ENABLED } from '../constants/storage'
+import { useDirectory } from '../contexts/useDirectory'
 import { isTauri } from '../utils/tauri'
 import { navigateByHash } from './useRouter'
 
@@ -96,6 +97,7 @@ async function requestTauriPermission(): Promise<NotificationPermission> {
 // ============================================
 
 export function useNotification() {
+  const { pinSidebarForSessionOpen } = useDirectory()
   const [enabled, setEnabledState] = useState(() => {
     try {
       return localStorage.getItem(STORAGE_KEY_NOTIFICATIONS_ENABLED) === 'true'
@@ -115,6 +117,11 @@ export function useNotification() {
   useEffect(() => {
     enabledRef.current = enabled
   }, [enabled])
+
+  const pinSidebarForSessionOpenRef = useRef(pinSidebarForSessionOpen)
+  useEffect(() => {
+    pinSidebarForSessionOpenRef.current = pinSidebarForSessionOpen
+  }, [pinSidebarForSessionOpen])
 
   // Tauri: 异步获取初始权限状态
   useEffect(() => {
@@ -140,6 +147,7 @@ export function useNotification() {
         window.focus()
         const { sessionId, directory } = event.data
         if (sessionId) {
+          pinSidebarForSessionOpenRef.current()
           const dir = directory ? `?dir=${directory}` : ''
           navigateByHash(`#/session/${sessionId}${dir}`)
         }
@@ -219,6 +227,7 @@ export function useNotification() {
       notification.onclick = () => {
         window.focus()
         if (data?.sessionId) {
+          pinSidebarForSessionOpenRef.current()
           const path = `#/session/${data.sessionId}`
           const dir = data.directory ? `?dir=${data.directory}` : ''
           navigateByHash(`${path}${dir}`)

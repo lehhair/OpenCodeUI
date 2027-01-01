@@ -19,6 +19,7 @@ export function WorkspaceSettings() {
     sidebarFolderRecents,
     sidebarFolderRecentsShowDiff,
     sidebarShowChildSessions,
+    sidebarKeepGlobalOnOpen,
     terminalCopyOnSelect,
     terminalRightClickPaste,
     wakeLock,
@@ -100,6 +101,17 @@ export function WorkspaceSettings() {
       </SettingsSection>
 
       <SettingsSection title={t('workspace.sidebar')} description={t('workspace.sidebarDesc')}>
+        <SettingRow
+          label={t('appearance.keepGlobalOnOpen')}
+          description={t('appearance.keepGlobalOnOpenDesc')}
+          onClick={() => layoutStore.setSidebarKeepGlobalOnOpen(!sidebarKeepGlobalOnOpen)}
+        >
+          <Toggle
+            enabled={sidebarKeepGlobalOnOpen}
+            onChange={() => layoutStore.setSidebarKeepGlobalOnOpen(!sidebarKeepGlobalOnOpen)}
+          />
+        </SettingRow>
+
         <SettingRow
           label={t('appearance.folderStyleRecents')}
           description={t('appearance.folderStyleRecentsDesc')}

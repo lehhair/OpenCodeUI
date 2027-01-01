@@ -94,6 +94,7 @@ export const SETTINGS_SEARCH_DEFINITIONS: SettingsSearchDefinition[] = [
     'appearance.folderStyleRecents',
     'appearance.folderStyleRecentsShowDiff',
     'appearance.showChildSessions',
+    'appearance.keepGlobalOnOpen',
   ]),
   ...definitions('appearance', [
     'appearance.themePresets',

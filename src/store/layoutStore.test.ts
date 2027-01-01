@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { LayoutStore } from './layoutStore'
+import { LayoutStore, exportLayoutBackup, importLayoutBackup, layoutStore } from './layoutStore'
 
 const STORAGE_KEY_PANEL_LAYOUT = 'opencode-panel-layout'
 
@@ -158,6 +158,39 @@ describe('LayoutStore panel and terminal layout', () => {
     const restored = new LayoutStore().getState()
     expect(restored.terminalCopyOnSelect).toBe(true)
     expect(restored.terminalRightClickPaste).toBe(true)
+  })
+})
+
+describe('LayoutStore sidebar scope preferences', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+  })
+
+  it('persists the keep-global-on-open preference', () => {
+    const store = new LayoutStore()
+    expect(store.getState().sidebarKeepGlobalOnOpen).toBe(false)
+
+    store.setSidebarKeepGlobalOnOpen(true)
+
+    expect(localStorage.getItem('opencode-sidebar-keep-global-on-open')).toBe('true')
+    expect(new LayoutStore().getState().sidebarKeepGlobalOnOpen).toBe(true)
+  })
+
+  it('round-trips the preference through layout backup', () => {
+    layoutStore.setSidebarKeepGlobalOnOpen(false)
+    layoutStore.setSidebarKeepGlobalOnOpen(true)
+    expect(exportLayoutBackup().sidebarKeepGlobalOnOpen).toBe(true)
+    layoutStore.setSidebarKeepGlobalOnOpen(false)
+
+    importLayoutBackup({ sidebarKeepGlobalOnOpen: true })
+    expect(new LayoutStore().getState().sidebarKeepGlobalOnOpen).toBe(true)
+
+    importLayoutBackup({})
+    expect(new LayoutStore().getState().sidebarKeepGlobalOnOpen).toBe(false)
   })
 })
 

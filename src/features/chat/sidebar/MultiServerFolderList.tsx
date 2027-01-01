@@ -42,7 +42,8 @@ import {
 interface MultiServerFolderListProps {
   serverIds: string[]
   selectedSessionId: string | null
-  currentDirectory?: string
+  /** 侧栏当前显示的范围目录（undefined = 全局）；只影响侧栏高亮与展开，不改变工作目录 */
+  sidebarDirectory?: string
   onSelectSession: (session: ApiSession & { serverId?: string }) => void
   /** 点击服务器节点：切焦点服务器并进入该服务器的新建会话页 */
   onNewSession: () => void
@@ -50,6 +51,11 @@ interface MultiServerFolderListProps {
   expandedChildSessionIds?: Set<string>
   inlineChildSessions?: Map<string, ApiSession[]>
   onSelectChildSession?: (session: ApiSession) => void
+  /**
+   * 全局范围点会话时是否自动把会话目录加入该服务器的工作区。
+   * 侧边栏开启「打开会话时保持全局」时传 false：范围不变，项目列表也不动。
+   */
+  autoAddSessionDirectory?: boolean
 }
 
 function statusDotClass(state: ConnectionDisplayState): string {
@@ -68,7 +74,7 @@ function statusDotClass(state: ConnectionDisplayState): string {
 const ServerFolderGroup = memo(function ServerFolderGroup({
   serverId,
   selectedSessionId,
-  currentDirectory,
+  sidebarDirectory,
   onSelectSession,
   onNewSession,
   expandedChildSessionIds,
@@ -82,15 +88,17 @@ const ServerFolderGroup = memo(function ServerFolderGroup({
   onTouchDragStart,
   onTouchMove,
   onTouchEnd,
+  autoAddSessionDirectory,
 }: {
   serverId: string
   selectedSessionId: string | null
-  currentDirectory?: string
+  sidebarDirectory?: string
   onSelectSession: (session: ApiSession & { serverId?: string }) => void
   onNewSession: () => void
   expandedChildSessionIds?: Set<string>
   inlineChildSessions?: Map<string, ApiSession[]>
   onSelectChildSession?: (session: ApiSession) => void
+  autoAddSessionDirectory: boolean
   isExpanded: boolean
   onToggleExpanded: () => void
   isDragged: boolean
@@ -141,9 +149,8 @@ const ServerFolderGroup = memo(function ServerFolderGroup({
   }, [serverId, selectedSessionId])
 
   // 与文件夹模式（SidePanel.handleSelectFolderProject）完全一致的点击行为：
-  // 已在当前目录 → 跳过 setCurrentDirectory（否则 currentDirectory 值变化会触发
-  // FolderRecentList 的 reconcile effect 把目录强制展开，吞掉「点击已展开文件夹=收起」）
-  const { setCurrentDirectory } = useDirectoryCtx()
+  // 侧栏已在某个项目 → 交给 FolderRow 的 toggle 处理，不重复设置目录
+  const { currentDirectory: workingDirectory, setCurrentDirectory, setSidebarPinnedGlobal } = useDirectory()
   const handleSelectProject = useCallback(
     (project: FolderRecentProject) => {
       const wasFocusedServer = multiServerStore.getFocusedServerId() === serverId
@@ -151,16 +158,28 @@ const ServerFolderGroup = memo(function ServerFolderGroup({
       multiServerStore.setFocusedServerId(serverId)
       if (!project.worktree) {
         // global 文件夹：已在 global 且焦点本就在该服务器 → 跳过（点击=收起）；否则清目录
-        if (wasFocusedServer && !currentDirectory) return
+        if (wasFocusedServer && !sidebarDirectory) return
         setCurrentDirectory(undefined)
         return
       }
       // 仅「同一服务器 + 已在当前目录」才跳过（让 FolderRow 的 toggle 收起生效）。
       // 跨服务器即使路径相同也要切换目录上下文（A/B 同后端时路径相同但服务器不同）
-      if (wasFocusedServer && currentDirectory && isSameDirectory(currentDirectory, project.worktree)) return
+      if (wasFocusedServer && sidebarDirectory && isSameDirectory(sidebarDirectory, project.worktree)) return
+      // 全局锁定下点「当前会话所在项目」：未展开时解除锁定（只清 pin，不重写 URL，避免丢掉会话路由）；
+      // 已展开时本次点击只是收起文件夹，保持全局
+      if (
+        wasFocusedServer &&
+        !sidebarDirectory &&
+        workingDirectory &&
+        isSameDirectory(workingDirectory, project.worktree)
+      ) {
+        // 已展开时这次点击只是收起文件夹，不应顺手把全局范围切走
+        if (!expandedProjectIds.includes(project.id)) setSidebarPinnedGlobal(false)
+        return
+      }
       setCurrentDirectory(project.worktree)
     },
-    [serverId, currentDirectory, setCurrentDirectory],
+    [serverId, sidebarDirectory, workingDirectory, setCurrentDirectory, setSidebarPinnedGlobal, expandedProjectIds],
   )
 
   const displayName = server?.name ?? serverId
@@ -233,14 +252,15 @@ const ServerFolderGroup = memo(function ServerFolderGroup({
             key={serverId}
             serverId={serverId}
             projects={projects}
-              currentDirectory={currentDirectory}
+              sidebarDirectory={sidebarDirectory}
               selectedSessionId={localSelectedSessionId}
               expandedProjectIds={expandedProjectIds}
               onExpandedProjectIdsChange={setExpandedProjectIds}
               onSelectProject={handleSelectProject}
               onSelectSession={session => {
-                // 全局文件夹（无工作区归属）点 session：自动把目录加入该服务器工作区（与文件夹模式一致）
-                if (session.location?.directory) {
+                // 全局文件夹（无工作区归属）点 session：自动把目录加入该服务器工作区（与文件夹模式一致）；
+                // 开了「保持全局」时不加，侧栏项目列表保持不动
+                if (autoAddSessionDirectory && session.location?.directory) {
                   addServerWorkspace(serverId, session.location?.directory)
                 }
                 onSelectSession({ ...session, serverId } as ApiSession & { serverId?: string })
@@ -270,20 +290,16 @@ const ServerFolderGroup = memo(function ServerFolderGroup({
   )
 })
 
-/** 轻量 useDirectory 取值（取 currentDirectory + setCurrentDirectory） */
-function useDirectoryCtx() {
-  return useDirectory()
-}
-
 export function MultiServerFolderList({
   serverIds,
   selectedSessionId,
-  currentDirectory,
+  sidebarDirectory,
   onSelectSession,
   onNewSession,
   expandedChildSessionIds,
   inlineChildSessions,
   onSelectChildSession,
+  autoAddSessionDirectory = true,
 }: MultiServerFolderListProps) {
   // 服务器展开状态（父级管理，拖拽时自动收起/恢复 — 与文件夹模式对齐）
   const [expandedServerIds, setExpandedServerIds] = useState<string[]>(() => [...serverIds])
@@ -359,11 +375,12 @@ export function MultiServerFolderList({
           key={serverId}
           serverId={serverId}
           selectedSessionId={selectedSessionId}
-          // 非焦点服务器不传全局 currentDirectory：避免 reconcile effect 强制展开/高亮同路径文件夹，
-          // 同时让 memo 对非焦点组保持 currentDirectory 恒 undefined（父级重渲染时跳过）
-          currentDirectory={serverId === focusedServerId ? currentDirectory : undefined}
+          // 非焦点服务器不传侧栏范围：避免 reconcile effect 强制展开/高亮同路径文件夹，
+          // 同时让 memo 对非焦点组保持 sidebarDirectory 恒 undefined（父级重渲染时跳过）
+          sidebarDirectory={serverId === focusedServerId ? sidebarDirectory : undefined}
           onSelectSession={onSelectSession}
           onNewSession={onNewSession}
+          autoAddSessionDirectory={autoAddSessionDirectory}
           isExpanded={expandedServerIds.includes(serverId)}
           onToggleExpanded={makeToggleExpanded(serverId)}
           isDragged={draggedId === serverId}

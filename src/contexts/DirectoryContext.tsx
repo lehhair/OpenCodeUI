@@ -14,6 +14,7 @@ import { DirectoryContext, type DirectoryContextValue, type SavedDirectory } fro
 
 const STORAGE_KEY_SAVED = 'opencode-saved-directories'
 const STORAGE_KEY_RECENT = 'opencode-recent-projects'
+const STORAGE_KEY_SIDEBAR_PINNED_GLOBAL = 'opencode-sidebar-pinned-global'
 
 // 最近使用记录: { [path]: lastUsedAt }
 type RecentProjects = Record<string, number>
@@ -48,12 +49,78 @@ function readRecentProjects(): RecentProjects {
   )
 }
 
+/** 带目录的 home URL（#/?dir=...）说明用户是明确冲着某个项目进来的 */
+function isProjectHomeUrl(): boolean {
+  const hash = window.location.hash
+  return !!hash && !hash.startsWith('#/session/') && /[?&]dir=/.test(hash)
+}
+
+/**
+ * 恢复侧边栏全局锁定（只读）。
+ * 项目首页 URL 或没有存储锁时返回 false；会话 URL / 无目录启动沿用上次的锁。
+ */
+function readStoredSidebarPinnedGlobal(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY_SIDEBAR_PINNED_GLOBAL) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function writeStoredSidebarPinnedGlobal(pinned: boolean): void {
+  try {
+    if (pinned) localStorage.setItem(STORAGE_KEY_SIDEBAR_PINNED_GLOBAL, 'true')
+    else localStorage.removeItem(STORAGE_KEY_SIDEBAR_PINNED_GLOBAL)
+  } catch {
+    // localStorage 不可用时只保留内存状态
+  }
+}
+
+function readSidebarPinnedGlobal(): boolean {
+  return readStoredSidebarPinnedGlobal() && !isProjectHomeUrl()
+}
+
 export function DirectoryProvider({ children }: { children: ReactNode }) {
   // 从 URL 获取 directory（替代 localStorage）
   const { directory: urlDirectory, setDirectory: setUrlDirectory } = useRouter()
 
   // 从 layoutStore 获取 sidebarExpanded
-  const { sidebarExpanded } = useLayoutStore()
+  const { sidebarExpanded, sidebarKeepGlobalOnOpen } = useLayoutStore()
+
+  // 侧边栏全局锁定：打开会话时不改动它，直到用户主动点项目/全局
+  const [sidebarPinnedGlobal, setSidebarPinnedGlobalState] = useState(readSidebarPinnedGlobal)
+
+  const setSidebarPinnedGlobal = useCallback(
+    (pinned: boolean) => {
+      if (pinned === sidebarPinnedGlobal) return
+      setSidebarPinnedGlobalState(pinned)
+      writeStoredSidebarPinnedGlobal(pinned)
+    },
+    [sidebarPinnedGlobal],
+  )
+
+  const sidebarDirectory = sidebarKeepGlobalOnOpen && sidebarPinnedGlobal ? undefined : urlDirectory
+  const keepSidebarGlobalOnSessionOpen = sidebarKeepGlobalOnOpen && sidebarDirectory === undefined
+
+  const pinSidebarForSessionOpen = useCallback(() => {
+    if (keepSidebarGlobalOnSessionOpen) setSidebarPinnedGlobal(true)
+  }, [keepSidebarGlobalOnSessionOpen, setSidebarPinnedGlobal])
+
+  // 初始化只读（StrictMode 下 initializer 会跑两次）。启动后清一次当前不生效的残留锁：
+  // 开关关闭，或本次是从项目首页 URL 进来的（readSidebarPinnedGlobal 已判 false）
+  const didSyncPinnedGlobalRef = useRef(false)
+  useEffect(() => {
+    if (didSyncPinnedGlobalRef.current) return
+    didSyncPinnedGlobalRef.current = true
+    if (!sidebarKeepGlobalOnOpen || !sidebarPinnedGlobal) {
+      writeStoredSidebarPinnedGlobal(false)
+    }
+  }, [sidebarKeepGlobalOnOpen, sidebarPinnedGlobal])
+
+  // 运行中关掉开关：立刻撤销锁定，重新开启时从「跟随当前目录」开始
+  useEffect(() => {
+    if (!sidebarKeepGlobalOnOpen && sidebarPinnedGlobal) setSidebarPinnedGlobal(false)
+  }, [sidebarKeepGlobalOnOpen, sidebarPinnedGlobal, setSidebarPinnedGlobal])
 
   const [savedDirectories, setSavedDirectories] = useState<SavedDirectory[]>(readSavedDirectories)
 
@@ -96,15 +163,16 @@ export function DirectoryProvider({ children }: { children: ReactNode }) {
     serverStorage.setJSON(STORAGE_KEY_RECENT, recentProjects)
   }, [recentProjects])
 
-  // 设置当前目录（更新 URL + 记录最近使用）
+  // 设置当前目录（更新 URL + 记录最近使用）；主动切目录会解除侧边栏全局锁定
   const setCurrentDirectory = useCallback(
     (directory: string | undefined) => {
+      setSidebarPinnedGlobal(false)
       setUrlDirectory(directory)
       if (directory) {
         setRecentProjects(prev => ({ ...prev, [directory]: Date.now() }))
       }
     },
-    [setUrlDirectory],
+    [setUrlDirectory, setSidebarPinnedGlobal],
   )
 
   // 添加目录
@@ -218,6 +286,10 @@ export function DirectoryProvider({ children }: { children: ReactNode }) {
     () => ({
       currentDirectory: urlDirectory,
       setCurrentDirectory,
+      sidebarDirectory,
+      keepSidebarGlobalOnSessionOpen,
+      pinSidebarForSessionOpen,
+      setSidebarPinnedGlobal,
       savedDirectories,
       addDirectory,
       removeDirectory,
@@ -230,6 +302,10 @@ export function DirectoryProvider({ children }: { children: ReactNode }) {
     [
       urlDirectory,
       setCurrentDirectory,
+      sidebarDirectory,
+      keepSidebarGlobalOnSessionOpen,
+      pinSidebarForSessionOpen,
+      setSidebarPinnedGlobal,
       savedDirectories,
       addDirectory,
       removeDirectory,

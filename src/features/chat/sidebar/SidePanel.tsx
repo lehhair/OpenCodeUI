@@ -110,8 +110,11 @@ export function SidePanel({
   const { t } = useTranslation(['chat', 'common'])
   const {
     currentDirectory,
+    sidebarDirectory,
+    keepSidebarGlobalOnSessionOpen,
     savedDirectories,
     setCurrentDirectory,
+    setSidebarPinnedGlobal,
     removeDirectory,
     addDirectory,
     reorderDirectories,
@@ -127,8 +130,8 @@ export function SidePanel({
   const catalogServerId = multiServerConfig.enabled
     ? (multiServerConfig.focusedServerId ?? activeServer?.id)
     : undefined
-  const { vcsInfo: currentDirectoryVcsInfo, isLoading: isCurrentDirectoryVcsLoading } = useVcsInfo(
-    currentDirectory,
+  const { vcsInfo: sidebarDirectoryVcsInfo, isLoading: isSidebarDirectoryVcsLoading } = useVcsInfo(
+    sidebarDirectory,
     catalogServerId,
   )
   const { sidebarFolderRecents, sidebarShowChildSessions } = useLayoutStore()
@@ -149,9 +152,9 @@ export function SidePanel({
     const parsed = saved ? Number.parseInt(saved, 10) : 0
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
   })
-  const normalizedCurrentDirectory = useMemo(
-    () => (currentDirectory ? normalizeToForwardSlash(currentDirectory) : undefined),
-    [currentDirectory],
+  const normalizedSidebarDirectory = useMemo(
+    () => (sidebarDirectory ? normalizeToForwardSlash(sidebarDirectory) : undefined),
+    [sidebarDirectory],
   )
   const [projectDeleteConfirm, setProjectDeleteConfirm] = useState<{ isOpen: boolean; projectId: string | null }>({
     isOpen: false,
@@ -667,12 +670,12 @@ export function SidePanel({
   }, [globalProject, selectorProjectGroups])
 
   const currentProject = useMemo<ProjectItem>(() => {
-    if (!currentDirectory) return globalProject
+    if (!sidebarDirectory) return globalProject
 
-    const groupedProject = findProjectGroupForDirectory(folderProjectGroups, normalizedCurrentDirectory!)
+    const groupedProject = findProjectGroupForDirectory(folderProjectGroups, normalizedSidebarDirectory!)
     if (groupedProject) return groupedProject
 
-    const { projectId } = getProjectGroupIdentity(normalizedCurrentDirectory!)
+    const { projectId } = getProjectGroupIdentity(normalizedSidebarDirectory!)
 
     return {
       id: projectId,
@@ -680,21 +683,21 @@ export function SidePanel({
       name: getDirectoryName(projectId),
       canReorder: false,
     }
-  }, [currentDirectory, folderProjectGroups, globalProject, normalizedCurrentDirectory])
+  }, [sidebarDirectory, folderProjectGroups, globalProject, normalizedSidebarDirectory])
 
   const currentProjectLabel = useMemo(() => {
     const baseLabel = currentProject?.name || t('sidebar.global')
-    if (!currentDirectory || currentProject?.id === 'global') return baseLabel
+    if (!sidebarDirectory || currentProject?.id === 'global') return baseLabel
 
     // v2 的 branch 是 { current?, default? }，不是字符串（v1 才是）
-    const branchLabel = currentDirectoryVcsInfo?.branch?.current ?? (isCurrentDirectoryVcsLoading ? '...' : undefined)
+    const branchLabel = sidebarDirectoryVcsInfo?.branch?.current ?? (isSidebarDirectoryVcsLoading ? '...' : undefined)
     return branchLabel ? `${baseLabel} · ${branchLabel}` : baseLabel
   }, [
-    currentDirectory,
-    currentDirectoryVcsInfo?.branch?.current,
+    sidebarDirectory,
+    sidebarDirectoryVcsInfo?.branch?.current,
     currentProject?.id,
     currentProject?.name,
-    isCurrentDirectoryVcsLoading,
+    isSidebarDirectoryVcsLoading,
     t,
   ])
 
@@ -706,26 +709,40 @@ export function SidePanel({
   const folderProjects = useMemo<ProjectItem[]>(() => {
     const list = [...folderProjectGroups]
 
-    if (currentDirectory && !list.some(project => isSameDirectory(project.worktree, currentProject.worktree))) {
+    if (sidebarDirectory && !list.some(project => isSameDirectory(project.worktree, currentProject.worktree))) {
       list.push({ ...currentProject, canReorder: false })
     }
 
     const insertAt = Math.min(Math.max(globalFolderIndex, 0), list.length)
     return [...list.slice(0, insertAt), globalFolderProject, ...list.slice(insertAt)]
-  }, [folderProjectGroups, currentDirectory, currentProject, globalFolderProject, globalFolderIndex])
+  }, [folderProjectGroups, sidebarDirectory, currentProject, globalFolderProject, globalFolderIndex])
   // 文件夹模式开启（搜索时由 SearchResults 接管，文件夹与 session 一起搜）
 
   const handleSelectFolderProject = useCallback(
     (project: ProjectItem) => {
       if (!project.worktree) {
-        if (!currentDirectory) return
+        if (!sidebarDirectory) return
         setCurrentDirectory(undefined)
         return
       }
-      if (currentDirectory && isSameDirectory(currentDirectory, project.worktree)) return
+      if (sidebarDirectory && isSameDirectory(sidebarDirectory, project.worktree)) return
+      // 全局锁定下点「当前会话所在项目」：未展开时解除锁定（只清 pin，不重写 URL，避免丢掉会话路由）；
+      // 已展开时本次点击只是收起文件夹，保持全局
+      if (keepSidebarGlobalOnSessionOpen && currentDirectory && isSameDirectory(currentDirectory, project.worktree)) {
+        // 已展开时这次点击只是收起文件夹，不应顺手把全局范围切走
+        if (!expandedRecentProjectIds.includes(project.id)) setSidebarPinnedGlobal(false)
+        return
+      }
       setCurrentDirectory(project.worktree)
     },
-    [currentDirectory, setCurrentDirectory],
+    [
+      currentDirectory,
+      sidebarDirectory,
+      setCurrentDirectory,
+      setSidebarPinnedGlobal,
+      keepSidebarGlobalOnSessionOpen,
+      expandedRecentProjectIds,
+    ],
   )
 
   const getProjectDirectoriesToRemove = useCallback((projectId: string) => {
@@ -737,12 +754,19 @@ export function SidePanel({
     (projectId: string) => {
       if (projectId === 'global') {
         setCurrentDirectory(undefined)
+      } else if (
+        keepSidebarGlobalOnSessionOpen &&
+        currentDirectory &&
+        isSameDirectory(currentDirectory, projectId)
+      ) {
+        // 全局锁定下点「当前会话所在项目」：只解除锁定，不重写 URL（否则会关掉会话）
+        setSidebarPinnedGlobal(false)
       } else {
         setCurrentDirectory(projectId)
       }
       setProjectsExpanded(false)
     },
-    [setCurrentDirectory],
+    [currentDirectory, setCurrentDirectory, setSidebarPinnedGlobal, keepSidebarGlobalOnSessionOpen],
   )
 
   const handleRemoveProject = useCallback(
@@ -797,8 +821,9 @@ export function SidePanel({
 
   const handleSelect = useCallback(
     (session: ApiSession) => {
-      // Global 模式下，点击 session 自动切换到该 session 的工作目录并添加到项目列表
-      if (!currentDirectory && session.location?.directory) {
+      // Global 模式下，点击 session 自动切换到该 session 的工作目录并添加到项目列表；
+      // 开了「保持全局」时左栏范围不动，也不把目录塞进最近项目
+      if (!keepSidebarGlobalOnSessionOpen && !currentDirectory && session.location?.directory) {
         addDirectory(session.location?.directory)
       }
       onSelectSession(session)
@@ -806,7 +831,7 @@ export function SidePanel({
         onCloseMobile()
       }
     },
-    [currentDirectory, addDirectory, onSelectSession, onCloseMobile],
+    [currentDirectory, addDirectory, onSelectSession, onCloseMobile, keepSidebarGlobalOnSessionOpen],
   )
 
   // 多服务器模式：从分组列表选择 session（serverId 已由 MultiServerFolderList 附加）
@@ -836,7 +861,7 @@ export function SidePanel({
 
   const handleSelectActive = useCallback(
     (session: ApiSession & { serverId?: string }) => {
-      if (session.location?.directory) {
+      if (session.location?.directory && !keepSidebarGlobalOnSessionOpen) {
         // 调用点无条件给 session 附加 serverId（splitSessionKey 对非复合 key
         // 也回退活动服务器），所以这里必须看模式而不是 serverId 是否存在，
         // 否则单服务器永远走 addServerWorkspace（只添加、不切换工作区）
@@ -853,7 +878,7 @@ export function SidePanel({
         onCloseMobile()
       }
     },
-    [multiServerConfig.enabled, addDirectory, onSelectSession, onCloseMobile],
+    [multiServerConfig.enabled, addDirectory, onSelectSession, onCloseMobile, keepSidebarGlobalOnSessionOpen],
   )
 
   const renderActiveSessionNode = useCallback(
@@ -890,25 +915,27 @@ export function SidePanel({
   const handleRename = useCallback(
     async (sessionId: string, newTitle: string) => {
       try {
-        await updateSession(sessionId, { title: newTitle }, currentDirectory)
+        // 全局范围下列表里可能混着不同项目的会话：按会话自身目录发请求
+        const sessionDirectory = sessionLookup.get(sessionId)?.location?.directory
+        await updateSession(sessionId, { title: newTitle }, sessionDirectory ?? currentDirectory)
         pinnedSessionsStore.update(sessionId, { title: newTitle })
         refresh()
       } catch (e) {
         uiErrorHandler('rename session', e)
       }
     },
-    [currentDirectory, refresh],
+    [currentDirectory, refresh, sessionLookup],
   )
 
   const handleDeleteSession = useCallback(
     async (sessionId: string) => {
-      await deleteSession(sessionId)
+      await deleteSession(sessionId, sessionLookup.get(sessionId)?.location?.directory)
 
       if (selectedSessionId === sessionId) {
         onNewSession()
       }
     },
-    [deleteSession, onNewSession, selectedSessionId],
+    [deleteSession, onNewSession, selectedSessionId, sessionLookup],
   )
 
   const handleRenameFolderSession = useCallback(
@@ -916,14 +943,14 @@ export function SidePanel({
       try {
         await updateSession(session.id, { title: newTitle }, session.location?.directory)
         pinnedSessionsStore.update(session.id, { title: newTitle })
-        if (!currentDirectory || isSameDirectory(currentDirectory, session.location?.directory)) {
+        if (!sidebarDirectory || isSameDirectory(sidebarDirectory, session.location?.directory)) {
           await refresh()
         }
       } catch (e) {
         uiErrorHandler('rename session', e)
       }
     },
-    [currentDirectory, refresh],
+    [sidebarDirectory, refresh],
   )
 
   const handleDeleteFolderSession = useCallback(
@@ -931,7 +958,7 @@ export function SidePanel({
       await apiDeleteSession(session.id, session.location?.directory)
       pinnedSessionsStore.unpin(session.id)
 
-      if (!currentDirectory || isSameDirectory(currentDirectory, session.location?.directory)) {
+      if (!sidebarDirectory || isSameDirectory(sidebarDirectory, session.location?.directory)) {
         await refresh()
       }
 
@@ -939,7 +966,7 @@ export function SidePanel({
         onNewSession()
       }
     },
-    [currentDirectory, onNewSession, refresh, selectedSessionId],
+    [sidebarDirectory, onNewSession, refresh, selectedSessionId],
   )
 
   // ---- 批量删除 session ----
@@ -991,7 +1018,7 @@ export function SidePanel({
   }, [getProjectDirectoriesToRemove, selectedProjectIds, removeDirectory])
 
   const commonFolderRecentListProps = {
-    currentDirectory,
+    sidebarDirectory,
     selectedSessionId,
     expandedProjectIds: expandedRecentProjectIds,
     onExpandedProjectIdsChange: setExpandedRecentProjectIds,
@@ -1446,7 +1473,8 @@ export function SidePanel({
                     <MultiServerFolderList
                       serverIds={subscribedServerIds}
                       selectedSessionId={multiServerSelectedSessionKey}
-                      currentDirectory={currentDirectory}
+                      sidebarDirectory={sidebarDirectory}
+                      autoAddSessionDirectory={!keepSidebarGlobalOnSessionOpen}
                       onSelectSession={handleSelectMultiServer}
                       onNewSession={onNewSession}
                       expandedChildSessionIds={expandedChildSessionIds}
@@ -1501,7 +1529,7 @@ export function SidePanel({
                   grouped={false}
                   density="compact"
                   showStats
-                  showDirectory={!currentDirectory}
+                  showDirectory={!sidebarDirectory}
                   expandedChildSessionIds={expandedChildSessionIds}
                   inlineChildSessions={inlineChildSessions}
                   onSelectChildSession={handleSelectActive}

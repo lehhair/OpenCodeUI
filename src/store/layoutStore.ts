@@ -123,6 +123,8 @@ interface LayoutState {
   sidebarFolderRecents: boolean
   sidebarFolderRecentsShowDiff: boolean
   sidebarShowChildSessions: boolean
+  /** 全局范围下打开会话时保持侧边栏停留在全局（不自动切到会话目录） */
+  sidebarKeepGlobalOnOpen: boolean
 
   // 右侧栏
   rightPanelOpen: boolean
@@ -147,6 +149,7 @@ const STORAGE_KEY_SIDEBAR = 'opencode-sidebar-expanded'
 const STORAGE_KEY_SIDEBAR_FOLDER_RECENTS = 'opencode-sidebar-folder-recents'
 const STORAGE_KEY_SIDEBAR_FOLDER_RECENTS_SHOW_DIFF = 'opencode-sidebar-folder-recents-show-diff'
 const STORAGE_KEY_SIDEBAR_SHOW_CHILD_SESSIONS = 'opencode-sidebar-show-child-sessions'
+const STORAGE_KEY_SIDEBAR_KEEP_GLOBAL_ON_OPEN = 'opencode-sidebar-keep-global-on-open'
 const STORAGE_KEY_PANEL_LAYOUT = 'opencode-panel-layout'
 const STORAGE_KEY_TERMINAL_LAYOUT = 'opencode-terminal-layout'
 const STORAGE_KEY_RIGHT_PANEL_WIDTH = 'opencode-right-panel-width'
@@ -335,6 +338,7 @@ export class LayoutStore {
     sidebarFolderRecents: false,
     sidebarFolderRecentsShowDiff: true,
     sidebarShowChildSessions: false,
+    sidebarKeepGlobalOnOpen: false,
     rightPanelOpen: false,
     rightPanelWidth: 450,
     bottomPanelOpen: false,
@@ -433,6 +437,11 @@ export class LayoutStore {
       const savedShowChildSessions = localStorage.getItem(STORAGE_KEY_SIDEBAR_SHOW_CHILD_SESSIONS)
       if (savedShowChildSessions !== null) {
         this.state.sidebarShowChildSessions = savedShowChildSessions === 'true'
+      }
+
+      const savedKeepGlobalOnOpen = localStorage.getItem(STORAGE_KEY_SIDEBAR_KEEP_GLOBAL_ON_OPEN)
+      if (savedKeepGlobalOnOpen !== null) {
+        this.state.sidebarKeepGlobalOnOpen = savedKeepGlobalOnOpen === 'true'
       }
 
       const savedWakeLock = localStorage.getItem(STORAGE_KEY_WAKE_LOCK)
@@ -544,6 +553,17 @@ export class LayoutStore {
     this.state.sidebarShowChildSessions = enabled
     try {
       localStorage.setItem(STORAGE_KEY_SIDEBAR_SHOW_CHILD_SESSIONS, String(enabled))
+    } catch {
+      /* ignore */
+    }
+    this.notify()
+  }
+
+  setSidebarKeepGlobalOnOpen(enabled: boolean) {
+    if (this.state.sidebarKeepGlobalOnOpen === enabled) return
+    this.state.sidebarKeepGlobalOnOpen = enabled
+    try {
+      localStorage.setItem(STORAGE_KEY_SIDEBAR_KEEP_GLOBAL_ON_OPEN, String(enabled))
     } catch {
       /* ignore */
     }
@@ -1219,6 +1239,7 @@ export interface LayoutBackup {
   sidebarFolderRecents: boolean
   sidebarFolderRecentsShowDiff: boolean
   sidebarShowChildSessions: boolean
+  sidebarKeepGlobalOnOpen: boolean
   wakeLock: boolean
   rightPanelWidth: number
   bottomPanelHeight: number
@@ -1263,6 +1284,7 @@ export function exportLayoutBackup(): LayoutBackup {
     sidebarFolderRecents: state.sidebarFolderRecents,
     sidebarFolderRecentsShowDiff: state.sidebarFolderRecentsShowDiff,
     sidebarShowChildSessions: state.sidebarShowChildSessions,
+    sidebarKeepGlobalOnOpen: state.sidebarKeepGlobalOnOpen,
     wakeLock: state.wakeLock,
     rightPanelWidth: state.rightPanelWidth,
     bottomPanelHeight: state.bottomPanelHeight,
@@ -1297,6 +1319,7 @@ export function importLayoutBackup(raw: unknown): void {
     String(parsed?.sidebarFolderRecentsShowDiff !== false),
   )
   localStorage.setItem(STORAGE_KEY_SIDEBAR_SHOW_CHILD_SESSIONS, String(parsed?.sidebarShowChildSessions === true))
+  localStorage.setItem(STORAGE_KEY_SIDEBAR_KEEP_GLOBAL_ON_OPEN, String(parsed?.sidebarKeepGlobalOnOpen === true))
   localStorage.setItem(STORAGE_KEY_WAKE_LOCK, String(parsed?.wakeLock === true))
   localStorage.setItem(STORAGE_KEY_RIGHT_PANEL_WIDTH, String(rightPanelWidth))
   localStorage.setItem(STORAGE_KEY_BOTTOM_PANEL_HEIGHT, String(bottomPanelHeight))

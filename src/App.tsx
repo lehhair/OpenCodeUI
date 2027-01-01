@@ -83,7 +83,13 @@ function App() {
     return makeSessionKey(serverStore.getActiveServerId(), routeSessionId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeSessionId])
-  const { currentDirectory, savedDirectories, sidebarExpanded, setSidebarExpanded } = useDirectory()
+  const {
+    currentDirectory,
+    savedDirectories,
+    sidebarExpanded,
+    setSidebarExpanded,
+    pinSidebarForSessionOpen,
+  } = useDirectory()
   const { rightPanelOpen, rightPanelWidth, wakeLock } = useLayoutStore()
   const { surfaceRef, value: chatViewport } = useChatViewportController({
     sidebarExpanded,
@@ -191,6 +197,8 @@ function App() {
 
   const navigatePaneToSession = useCallback(
     (paneId: string, sessionKey: string, directory?: string) => {
+      // 会话照常打开、工作目录照常跟随；是否需要把左栏留在全局由这个统一入口判断。
+      pinSidebarForSessionOpen()
       paneLayoutStore.focusPane(paneId)
       paneLayoutStore.setPaneSession(paneId, sessionKey)
       // 项目选择器焦点跟随打开的 session：服务器 + 工作区目录
@@ -200,7 +208,7 @@ function App() {
       multiServerStore.setFocusedServerId(serverId)
       navigateRouteToSession(sessionKey, directory)
     },
-    [navigateRouteToSession],
+    [navigateRouteToSession, pinSidebarForSessionOpen],
   )
 
   const navigatePaneHome = useCallback(

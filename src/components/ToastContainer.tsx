@@ -18,6 +18,7 @@ import {
 } from '../store/notificationStore'
 import { hasUpdateAvailable, shouldShowUpdateToast, updateStore, useUpdateStore } from '../store/updateStore'
 import { navigateByHash } from '../hooks/useRouter'
+import { useDirectory } from '../contexts/useDirectory'
 import { CloseIcon, HandIcon, QuestionIcon, CheckIcon, AlertCircleIcon, DownloadIcon } from './Icons'
 
 // ============================================
@@ -171,6 +172,7 @@ function UpdateToast({ onOpenAbout }: { onOpenAbout: () => void }) {
 export function ToastContainer({ onOpenAbout }: { onOpenAbout: () => void }) {
   const { t } = useTranslation(['components', 'common'])
   const { toasts } = useNotificationStore()
+  const { pinSidebarForSessionOpen } = useDirectory()
 
   const updateState = useUpdateStore()
   const showUpdateToast = shouldShowUpdateToast(updateState)
@@ -182,6 +184,7 @@ export function ToastContainer({ onOpenAbout }: { onOpenAbout: () => void }) {
     notificationStore.dismissToast(id)
     notificationStore.markRead(id)
     if (sessionId) {
+      pinSidebarForSessionOpen()
       const dir = directory ? `?dir=${directory}` : ''
       navigateByHash(`#/session/${sessionId}${dir}`)
     }

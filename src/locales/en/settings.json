@@ -411,7 +411,9 @@
     "folderStyleRecentsShowDiff": "Show Diff In Folder View",
     "folderStyleRecentsShowDiffDesc": "Show additions, deletions, and file counts for sessions in folder-style recents",
     "showChildSessions": "Always Show Child Sessions",
-    "showChildSessionsDesc": "Always list child sessions under their parent. When off, only active or selected children are shown."
+    "showChildSessionsDesc": "Always list child sessions under their parent. When off, only active or selected children are shown.",
+    "keepGlobalOnOpen": "Keep Global Sidebar On Open",
+    "keepGlobalOnOpenDesc": "While the sidebar shows all projects, opening a chat keeps the global list instead of switching to the chat's project. Turn off to switch to the chat's project."
   },
   "workspace": {
     "layout": "Layout & Reading",

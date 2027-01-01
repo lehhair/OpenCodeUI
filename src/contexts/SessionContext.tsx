@@ -24,7 +24,10 @@ const getActiveServerId = () => serverStore.getActiveServerId()
  * 会话列表数据源。
  *
  * 列表本身来自 `sessionIndexStore`（每个服务器一份根会话索引，30s 内复用），
- * 这里只做三件事：按当前目录过滤、按搜索词过滤、按需要切片。
+ * 这里只做三件事：按侧边栏范围过滤、按搜索词过滤、按需要切片。
+ *
+ * 范围用 `sidebarDirectory` 而不是 `currentDirectory`：侧边栏锁定全局时，
+ * 打开会话仍会更新工作目录，但列表应继续展示全部会话。
  *
  * 好处是切目录/切回来不再发请求，文件夹模式的各个目录也共享同一份索引。
  *
@@ -32,7 +35,7 @@ const getActiveServerId = () => serverStore.getActiveServerId()
  * （长度 > 20 且 `ses_` 开头）时直接回读那一条，补上索引可能没有的会话。
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const { currentDirectory } = useDirectory()
+  const { currentDirectory, sidebarDirectory } = useDirectory()
   const serverId = useSyncExternalStore(subscribeServerStore, getActiveServerId, getActiveServerId)
 
   const snapshot = useSyncExternalStore(
@@ -45,9 +48,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   /** 输入完整会话 ID 时回读到的会话（官方 home 的 exact lookup） */
   const [lookedUp, setLookedUp] = useState<{ serverId: string; session: Session } | null>(null)
-  // 「显示更多」的展开量跟目录/搜索词绑定：切过去时从第一页开始，不会把
-  // 上一个目录的展开量短暂套到新目录上（会出现多显示一截再收回的跳动）
-  const listKey = `${currentDirectory ?? ''}\0${search}`
+  // 「显示更多」的展开量跟侧边栏范围/搜索词绑定：切过去时从第一页开始，不会把
+  // 上一个范围的展开量短暂套到新范围上（会出现多显示一截再收回的跳动）
+  const listKey = `${sidebarDirectory ?? ''}\0${search}`
   const [slice, setSlice] = useState({ key: listKey, limit: LIST_PAGE_SIZE })
   const limit = slice.key === listKey ? slice.limit : LIST_PAGE_SIZE
 
@@ -61,18 +64,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [serverId])
 
   const directorySessions = useMemo(() => {
-    if (!currentDirectory) return snapshot.sessions
-    return snapshot.sessions.filter(session => isSameDirectory(currentDirectory, session.location?.directory))
-  }, [snapshot.sessions, currentDirectory])
+    if (!sidebarDirectory) return snapshot.sessions
+    return snapshot.sessions.filter(session => isSameDirectory(sidebarDirectory, session.location?.directory))
+  }, [snapshot.sessions, sidebarDirectory])
 
-  // 当前目录在索引里一条都没有、而服务端还有没拉到的页：按目录兜底补一次。
+  // 当前范围在索引里一条都没有、而服务端还有没拉到的页：按目录兜底补一次。
   // 索引只保证最近若干页，旧项目可能整段被挤出；补拉后就有数据了。
   const needsDirectoryFetch =
-    !!currentDirectory && snapshot.ready && snapshot.hasMore && directorySessions.length === 0
+    !!sidebarDirectory && snapshot.ready && snapshot.hasMore && directorySessions.length === 0
   useEffect(() => {
-    if (!needsDirectoryFetch || !currentDirectory) return
-    void sessionIndexStore.ensureDirectory(serverId, currentDirectory)
-  }, [needsDirectoryFetch, currentDirectory, serverId])
+    if (!needsDirectoryFetch || !sidebarDirectory) return
+    void sessionIndexStore.ensureDirectory(serverId, sidebarDirectory)
+  }, [needsDirectoryFetch, sidebarDirectory, serverId])
 
   // 官方 home 的搜索口径：本地标题匹配 + 会话 ID 精确回读。
   // 不做服务端标题搜索，也不按键打接口；只有输入像完整 ID 时才 lookup 一次。
@@ -140,8 +143,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       for (let page = 0; page < 3; page++) {
         await sessionIndexStore.loadMore(serverId)
         const latest = sessionIndexStore.getSnapshot(serverId)
-        const inDirectory = currentDirectory
-          ? latest.sessions.filter(item => isSameDirectory(currentDirectory, item.location?.directory)).length
+        const inDirectory = sidebarDirectory
+          ? latest.sessions.filter(item => isSameDirectory(sidebarDirectory, item.location?.directory)).length
           : latest.sessions.length
         if (inDirectory > before || !latest.hasMore) break
       }
@@ -157,7 +160,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     grow,
     snapshot.hasMore,
     serverId,
-    currentDirectory,
+    sidebarDirectory,
   ])
 
   const createSession = useCallback(
@@ -172,8 +175,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   )
 
   const deleteSession = useCallback(
-    async (id: string) => {
-      const targetDir = normalizeToForwardSlash(currentDirectory) || undefined
+    async (id: string, directory?: string) => {
+      // 侧栏全局范围下点删除时，目标会话可能不在当前工作目录里，用会话自身目录更准
+      const targetDir = normalizeToForwardSlash(directory ?? currentDirectory) || undefined
       await apiDeleteSession(id, targetDir)
       pinnedSessionsStore.unpin(id)
       clearSessionRuntimeState(id)

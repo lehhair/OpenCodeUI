@@ -41,7 +41,8 @@ interface FolderRecentListProps {
   serverId?: string
   /** 嵌套模式（多服务器服务器节点下）：外层负责滚动，本组件不设滚动容器/内边距 */
   embedded?: boolean
-  currentDirectory?: string
+  /** 侧栏当前显示的范围目录（undefined = 全局）；只影响侧栏高亮与展开，不改变工作目录 */
+  sidebarDirectory?: string
   selectedSessionId: string | null
   expandedProjectIds: string[]
   onExpandedProjectIdsChange: React.Dispatch<React.SetStateAction<string[]>>
@@ -151,11 +152,11 @@ function buildFolderStatus(
   return null
 }
 
-function getInitialExpandedProjectIds(projects: FolderRecentProject[], currentDirectory?: string): string[] {
+function getInitialExpandedProjectIds(projects: FolderRecentProject[], sidebarDirectory?: string): string[] {
   if (projects.length === 0) return []
 
-  const currentProject = currentDirectory
-    ? projects.find(project => isSameDirectory(project.worktree, currentDirectory))
+  const currentProject = sidebarDirectory
+    ? projects.find(project => isSameDirectory(project.worktree, sidebarDirectory))
     : projects.find(project => project.id === 'global')
 
   return [currentProject?.id || projects[0].id]
@@ -165,17 +166,17 @@ function areProjectIdListsEqual(left: string[], right: string[]) {
   return left.length === right.length && left.every((id, index) => id === right[index])
 }
 
-function getCurrentProjectId(projects: FolderRecentProject[], currentDirectory?: string) {
-  if (!currentDirectory) {
+function getCurrentProjectId(projects: FolderRecentProject[], sidebarDirectory?: string) {
+  if (!sidebarDirectory) {
     const globalProject = projects.find(project => project.id === 'global')
     return globalProject?.id
   }
-  return projects.find(project => isSameDirectory(project.worktree, currentDirectory))?.id
+  return projects.find(project => isSameDirectory(project.worktree, sidebarDirectory))?.id
 }
 
-function reconcileExpandedProjectIds(prev: string[], projects: FolderRecentProject[], currentDirectory?: string) {
+function reconcileExpandedProjectIds(prev: string[], projects: FolderRecentProject[], sidebarDirectory?: string) {
   const next = prev.filter(id => projects.some(project => project.id === id))
-  const fallback = next.length > 0 ? next : getInitialExpandedProjectIds(projects, currentDirectory)
+  const fallback = next.length > 0 ? next : getInitialExpandedProjectIds(projects, sidebarDirectory)
   return areProjectIdListsEqual(fallback, prev) ? prev : fallback
 }
 
@@ -417,7 +418,7 @@ export function FolderRecentList({
   projects,
   serverId,
   embedded = false,
-  currentDirectory,
+  sidebarDirectory,
   selectedSessionId,
   expandedProjectIds,
   onExpandedProjectIdsChange,
@@ -452,10 +453,10 @@ export function FolderRecentList({
   // 当 projects 列表变化时，过滤掉已不存在的展开项 + 确保当前目录对应的 project 展开
   useEffect(() => {
     onExpandedProjectIdsChange(prev => {
-      const reconciled = reconcileExpandedProjectIds(prev, projects, currentDirectory)
-      return expandProjectId(reconciled, getCurrentProjectId(projects, currentDirectory))
+      const reconciled = reconcileExpandedProjectIds(prev, projects, sidebarDirectory)
+      return expandProjectId(reconciled, getCurrentProjectId(projects, sidebarDirectory))
     })
-  }, [projects, currentDirectory, onExpandedProjectIdsChange])
+  }, [projects, sidebarDirectory, onExpandedProjectIdsChange])
 
   const handleToggleProject = useCallback(
     (projectId: string) => onExpandedProjectIdsChange(prev => toggleProjectId(prev, projectId)),
@@ -1205,4 +1206,3 @@ function FolderRecentSection({
     </div>
   )
 }
-

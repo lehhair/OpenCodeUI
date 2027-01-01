@@ -11,7 +11,7 @@ export interface SessionContextValue {
   refresh: () => Promise<void>
   loadMore: () => Promise<void>
   createSession: (title?: string) => Promise<ApiSession>
-  deleteSession: (id: string) => Promise<void>
+  deleteSession: (id: string, directory?: string) => Promise<void>
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null)

@@ -49,6 +49,13 @@ const { storeMock, createSessionMock, deleteSessionMock, getSessionMock, clearSe
     }
   })
 
+const { directoryState } = vi.hoisted(() => ({
+  directoryState: {
+    currentDirectory: '/workspace/demo',
+    sidebarDirectory: '/workspace/demo',
+  } as { currentDirectory: string | undefined; sidebarDirectory: string | undefined },
+}))
+
 vi.mock('../api', () => ({
   createSession: (...args: unknown[]) => createSessionMock(...args),
   deleteSession: (...args: unknown[]) => deleteSessionMock(...args),
@@ -60,7 +67,7 @@ vi.mock('../store/sessionIndexStore', () => ({
 }))
 
 vi.mock('./useDirectory', () => ({
-  useDirectory: () => ({ currentDirectory: '/workspace/demo' }),
+  useDirectory: () => directoryState,
 }))
 
 vi.mock('../store/pinnedSessionsStore', () => ({
@@ -137,6 +144,8 @@ describe('SessionProvider', () => {
     clearSessionRuntimeStateMock.mockReset()
     unpinMock.mockReset()
     storeMock.resetSnapshotForTest()
+    directoryState.currentDirectory = '/workspace/demo'
+    directoryState.sidebarDirectory = '/workspace/demo'
   })
 
   it('从共享索引按当前目录过滤（不再自己发请求）', async () => {
@@ -154,6 +163,19 @@ describe('SessionProvider', () => {
     expect(storeMock.ensure).toHaveBeenCalledWith('local')
     expect(latestContext?.sessions.map(session => session.id)).toEqual(['ses_a', 'ses_c'])
     expect(latestContext?.isLoading).toBe(false)
+  })
+
+  it('侧边栏锁定全局时按全局范围列出会话，工作目录仍可跟随会话', () => {
+    directoryState.currentDirectory = '/workspace/demo'
+    directoryState.sidebarDirectory = undefined
+    storeMock.setSnapshotForTest({
+      ready: true,
+      sessions: [makeSession('ses_a', '/workspace/demo'), makeSession('ses_b', '/workspace/other')],
+    })
+
+    renderProvider()
+
+    expect(latestContext?.sessions.map(session => session.id)).toEqual(['ses_a', 'ses_b'])
   })
 
   it('首帧还没拉到数据时显示 loading，失败后不再转圈', () => {
@@ -312,5 +334,18 @@ describe('SessionProvider', () => {
     expect(unpinMock).toHaveBeenCalledWith('ses_a')
     expect(clearSessionRuntimeStateMock).toHaveBeenCalledWith('ses_a')
     expect(storeMock.remove).toHaveBeenCalledWith('local', 'ses_a')
+  })
+
+  it('删除会话时优先用调用方给的项目目录（全局范围下列表跨项目）', async () => {
+    storeMock.setSnapshotForTest({ ready: true, sessions: [] })
+    deleteSessionMock.mockResolvedValue(true)
+
+    renderProvider()
+
+    await act(async () => {
+      await latestContext!.deleteSession('ses_b', '/workspace/other')
+    })
+
+    expect(deleteSessionMock).toHaveBeenCalledWith('ses_b', '/workspace/other')
   })
 })
