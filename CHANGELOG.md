@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.7.31] - 2027-01-01
+
+- chore: clear lint warnings and add live test runner (c76d3758)
+- refactor: finish v2 audit and UI cleanup (2baf2971)
+- feat(sidebar): keep global sidebar when opening sessions (39f00b2c)
+
 ## [v0.7.30] - 2026-11-19
 
 - fix(input): 手持设备按触摸优先，不再被媒体查询判成桌面 (1a4ec4bd)
