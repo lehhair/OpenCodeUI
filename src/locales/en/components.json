@@ -132,7 +132,12 @@
     "resourceCount_other": "{{count}} resources",
     "disconnect": "Disconnect",
     "connect": "Connect",
-    "authenticate": "Authenticate"
+    "authenticate": "Authenticate",
+    "quickPresets": "Quick Presets",
+    "claudeMemLocalPreset": "Claude-Mem (Local)",
+    "claudeMemHostedPreset": "Claude-Mem (Hosted)",
+    "claudeMemLocalHint": "Pinned stdio MCP (npx -y claude-mem@17.18.1 mcp). Requires Node ≥20.19 / ≥22.12 + Bun ≥1.2.16 (one-time: npx claude-mem install). Zero API key needed for local SQLite/FTS5 reads.",
+    "claudeMemHostedHint": "Pinned hosted Streamable-HTTP MCP (https://cmem.ai/api/mcp) with OAuth 2.1 PKCE (cmem.ai/oauth/register). Click Authenticate after adding."
   },
   "skillPanel": {
     "title": "Skills",
