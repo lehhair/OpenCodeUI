@@ -92,6 +92,8 @@ export function useRunningShells(sessionId: string | null, active: boolean, dire
   const [shells, setShells] = useState<ShellInfo[]>([])
   useEffect(() => {
     if (!sessionId || !active || !directory) {
+      // 会话结束/停用后立刻丢弃 running shells，避免输入区在非活动会话上残留后台任务条。
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear per-session async state when inactive
       setShells([])
       return
     }

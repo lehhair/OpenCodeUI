@@ -5,7 +5,7 @@ import type { ShellInfo } from '@opencode/client/promise'
 
 function assistant(overrides: {
   completed?: number
-  content?: SessionMessageInfo extends never ? never : any[]
+  content?: unknown[]
 }): SessionMessageInfo {
   return {
     id: 'msg_a',

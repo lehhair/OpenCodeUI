@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { SkillRenderer, skillToolName } from './SkillRenderer'
+import { SkillRenderer } from './SkillRenderer'
+import { skillToolName } from './skillToolName'
 import { extractToolData } from '../registry'
 import type { ToolViewPart } from '../types'
 

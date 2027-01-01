@@ -18,7 +18,8 @@ import {
   type TaskChildSessionRef,
 } from '../../../chat/InlineToolRequestContext'
 import type { ToolRendererProps } from '../types'
-import { MessageExpandPanel, useMessageExpandRender } from '../../messageExpand'
+import { MessageExpandPanel } from '../../messageExpand'
+import { useMessageExpandRender } from '../../messageExpandCore'
 import type { SessionMessageInfo } from '../../../../types/api/message'
 import {
   currentToolError,

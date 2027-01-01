@@ -24,9 +24,11 @@ import { projectQueueItems, type QueueMutation } from './queueProjection'
 import { useDisclosureScrollLock } from '../../hooks'
 import { useTheme } from '../../hooks/useTheme'
 import { useUiDisclosureState } from '../../utils/uiDisclosureState'
-import { chevronClass, MessageExpandPanel, useMessageExpandRender } from '../message/messageExpand'
+import { MessageExpandPanel } from '../message/messageExpand'
+import { chevronClass, useMessageExpandRender } from '../message/messageExpandCore'
 import { AgentPartView, FilePartView } from '../message/parts/AttachmentPartViews'
 import { CollapsibleUserText } from '../message/CollapsibleUserText'
+import { arrayMoveId, computeDragTargetIndex } from './queueBubblesUtils'
 
 interface QueueBubblesProps {
   /** 下轮队列条目（delivery='queue'，等当前回合结束后由服务端投递） */
@@ -54,27 +56,6 @@ const ACTION_BTN_CLASS =
 
 /** 官方 PointerActivationConstraints.Distance({ value: 4 }) 同款：4px 内不算拖拽 */
 const DRAG_THRESHOLD = 4
-
-/**
- * 由条目矩形与指针 Y 计算拖拽目标下标（官方 arrayMove 落点同款：
- * 指针越过条目中线即进入下一槽位）。
- */
-export function computeDragTargetIndex(rects: Array<{ top: number; height: number }>, pointerY: number): number {
-  if (rects.length === 0) return 0
-  for (let index = 0; index < rects.length; index++) {
-    const rect = rects[index]
-    if (pointerY < rect.top + rect.height / 2) return index
-  }
-  return rects.length - 1
-}
-
-/** arrayMove 等价物：把 from 处的元素移动到 to 处 */
-export function arrayMoveId<T>(list: T[], from: number, to: number): T[] {
-  const next = list.slice()
-  const [moved] = next.splice(from, 1)
-  next.splice(to, 0, moved)
-  return next
-}
 
 export const QueueBubbles = memo(function QueueBubbles({
   items,
@@ -146,7 +127,6 @@ export const QueueBubbles = memo(function QueueBubbles({
       window.removeEventListener('pointercancel', onUp)
     }
     // items/dragTarget 每次渲染都是新值，事件回调里用最新闭包即可
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   })
 
   const startDrag = useCallback(
@@ -185,7 +165,9 @@ export const QueueBubbles = memo(function QueueBubbles({
               const files = item.payload.files ?? []
               const agents = item.payload.agents ?? []
               const isEditing = item.id === editingId
-              const showInsertion = dragTarget !== null && dragTarget === index && dragRef.current?.active
+              // dragTarget 只有在拖拽越过阈值后才会被设置；cancelDrag 会同时清空它和 dragRef。
+              // 因此这里不再读取 dragRef（渲染期读 ref），展示条件等价。
+              const showInsertion = dragTarget !== null && dragTarget === index
               return (
                 <div key={item.id} data-queue-item className="group/msg flex flex-col items-end gap-1 max-w-[85%]">
                   {/* 插入指示线：拖拽指针越过该条目中线时显示在其上方 */}

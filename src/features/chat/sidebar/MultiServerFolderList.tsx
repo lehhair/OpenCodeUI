@@ -304,6 +304,8 @@ export function MultiServerFolderList({
   // 服务器展开状态（父级管理，拖拽时自动收起/恢复 — 与文件夹模式对齐）
   const [expandedServerIds, setExpandedServerIds] = useState<string[]>(() => [...serverIds])
   useEffect(() => {
+    // 新加入的服务器默认展开；保留用户已经手动折叠的状态。
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- auto-expand newly added server sections
     setExpandedServerIds(prev => {
       const missing = serverIds.filter(id => !prev.includes(id))
       return missing.length > 0 ? [...prev, ...missing] : prev

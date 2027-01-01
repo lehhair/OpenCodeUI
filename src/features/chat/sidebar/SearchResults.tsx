@@ -103,8 +103,10 @@ function ServerSearchGroup({
     const terms = splitTerms(search)
     const requestId = ++requestIdRef.current
     if (terms.length === 0) {
+      /* eslint-disable react-hooks/set-state-in-effect -- clear async search results when the query is emptied */
       setSessions([])
       setIsLoadingSessions(false)
+      /* eslint-enable react-hooks/set-state-in-effect */
       return
     }
     const timer = window.setTimeout(() => {

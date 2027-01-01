@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrayMoveId, computeDragTargetIndex } from './QueueBubbles'
+import { arrayMoveId, computeDragTargetIndex } from './queueBubblesUtils'
 
 describe('QueueBubbles 拖拽重排工具函数', () => {
   const rects = [

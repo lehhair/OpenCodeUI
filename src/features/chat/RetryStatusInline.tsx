@@ -2,7 +2,8 @@ import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDownIcon, RetryIcon } from '../../components/Icons'
 import { useNow } from '../../hooks/useNow'
-import { chevronClass, MessageExpandPanel, useMessageExpandRender } from '../message/messageExpand'
+import { MessageExpandPanel } from '../message/messageExpand'
+import { chevronClass, useMessageExpandRender } from '../message/messageExpandCore'
 
 export interface RetryStatusInlineData {
   sessionID: string
@@ -19,6 +20,8 @@ function formatRemaining(ms: number): string {
   return '< 1s'
 }
 
+const MAX_SANE_REMAINING_MS = 10 * 60 * 1000
+
 export const RetryStatusInline = memo(function RetryStatusInline({ status }: { status: RetryStatusInlineData }) {
   const { t } = useTranslation('chat')
   const now = useNow(250)
@@ -34,8 +37,6 @@ export const RetryStatusInline = memo(function RetryStatusInline({ status }: { s
    * 若结果超过 10 分钟，说明大概率不是时间戳（例如服务端给的是「延迟毫秒数」），
    * 此时宁可不显示倒计时，也不显示一个荒谬的数字（比如 "1758000000.0s"）。
    */
-  const MAX_SANE_REMAINING_MS = 10 * 60 * 1000
-
   const remainingMs = useMemo(() => {
     if (!Number.isFinite(status.next)) return null
     const diff = status.next - now

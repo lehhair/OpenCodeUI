@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { animate } from 'motion/mini'
 import { prefersReducedMotion } from '../../utils/motion'
 import { shouldPlayEntryGrow } from '../../utils/entryGrow'
@@ -75,11 +75,10 @@ export type CardEnterHandle = {
 export function useCardEnter(options: CardEnterOptions): CardEnterHandle {
   const elementRef = useRef<HTMLElement | null>(null)
   // 渲染期只算一次：父组件需要在本轮渲染里就知道要不要让子卡片跳过
-  const willAnimateRef = useRef<boolean | null>(null)
-  if (willAnimateRef.current === null) {
-    willAnimateRef.current = shouldPlayCardEnter({ ...options, reducedMotion: prefersReducedMotion() })
-  }
-  const willAnimate = willAnimateRef.current === true
+  // 用惰性 state 冻结挂载时的判断，避免在渲染期读写 ref。
+  const [willAnimate] = useState(() =>
+    shouldPlayCardEnter({ ...options, reducedMotion: prefersReducedMotion() }),
+  )
 
   useLayoutEffect(() => {
     const el = elementRef.current

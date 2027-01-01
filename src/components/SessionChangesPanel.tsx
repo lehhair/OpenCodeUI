@@ -130,15 +130,17 @@ export const SessionChangesPanel = memo(function SessionChangesPanel({
   )
   // 可选项与官方 review 一致（gui-extensions/review/model.ts options()）：
   // git：有 vcs 即可；branch：当前分支≠默认分支才有意义；turn：快照只有 git 项目才采集
+  const vcsBranchCurrent = vcsInfo?.branch?.current
+  const vcsBranchDefault = vcsInfo?.branch?.default
   const changeOptions = useMemo<ChangeMode[]>(() => {
     const options: ChangeMode[] = []
     if (project?.vcs) options.push('git')
-    if (project?.vcs && vcsInfo?.branch?.current && vcsInfo.branch.default && vcsInfo.branch.current !== vcsInfo.branch.default) {
+    if (project?.vcs && vcsBranchCurrent && vcsBranchDefault && vcsBranchCurrent !== vcsBranchDefault) {
       options.push('branch')
     }
     if (project?.vcs === 'git' && sessionId) options.push('turn')
     return options
-  }, [project?.vcs, vcsInfo?.branch?.current, vcsInfo?.branch?.default, sessionId])
+  }, [project?.vcs, vcsBranchCurrent, vcsBranchDefault, sessionId])
   const preferredChangeMode = useMemo(() => getDefaultChangeMode(changeOptions), [changeOptions])
   const changeModeMeta = useMemo(
     () => ({

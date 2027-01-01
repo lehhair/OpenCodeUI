@@ -1,4 +1,4 @@
-import { memo, useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode } from 'react'
+import { memo, useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useMemo, useCallback, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { animate } from 'motion/mini'
 import { ChevronDownIcon, ChevronRightIcon } from '../../components/Icons'
@@ -34,9 +34,11 @@ import {
 import type { TurnDiffInfo } from '../chat/chatPageModel'
 import { CollapsibleUserText, USER_HTML_ARTIFACT_PATTERN } from './CollapsibleUserText'
 import { extractToolData, type ToolViewPart } from './tools'
-import { ForkActionButton, UndoActionButton, useMessageActionBarClass } from './MessageActionBar'
+import { ForkActionButton, UndoActionButton } from './MessageActionBar'
+import { useMessageActionBarClass } from './useMessageActionBarClass'
 import { MSG_SPACING } from './messageSpacing'
-import { MessageExpandPanel, useMessageExpandRender } from './messageExpand'
+import { MessageExpandPanel } from './messageExpand'
+import { useMessageExpandRender } from './messageExpandCore'
 import type { AssistantContent, AssistantMessage, SessionMessageInfo, UserMessage } from '../../types/api/message'
 import { readPromptAttachments } from '../../api/message'
 import type { JsonValue } from '@opencode/client/promise'
@@ -47,16 +49,9 @@ import { useCardEnter } from './streamCardEnter'
 import {
   getProcessSplit,
   groupContentForRender,
-  messageHasFinalContent,
-  messageHasProcessContent,
-  messageStillStreamingProcess,
-  splitProcessRenderItems,
-  type ProcessSplit,
   type RenderItem,
 } from './contentGrouping'
 
-export { messageHasFinalContent, messageHasProcessContent, messageStillStreamingProcess, splitProcessRenderItems }
-export type { ProcessSplit }
 import { resolveTaskChildSessionRef } from '../../utils/taskChildBinding'
 import { diffLineStats } from '../../utils/diffUtils'
 import { isInterruptedError } from '../../utils/errorMessage'
@@ -98,7 +93,10 @@ const ProcessCollapseHeader = memo(function ProcessCollapseHeader({
   const now = useNow(1000, isActive && startedAt != null)
   const liveMs = isActive && startedAt != null ? Math.max(0, now - startedAt) : null
   const lastLiveMsRef = useRef(0)
+  // 上一次活动时长只用于结束瞬间的回退显示，不驱动调度；改成 state 会让表头每秒多一次 render。
+  // eslint-disable-next-line react-hooks/refs -- render-time memo of the last live duration
   if (liveMs != null) lastLiveMsRef.current = liveMs
+  // eslint-disable-next-line react-hooks/refs -- see above
   const displayMs = liveMs != null ? liveMs : durationMs != null && durationMs > 0 ? durationMs : lastLiveMsRef.current
   // Working/Worked：整秒无小数；超过 1 分钟带 m（如 3m 12s）
   const durationLabel = formatProcessDuration(displayMs)
@@ -420,15 +418,14 @@ function useEntryGrowAnimation(
   onComplete?: (id: string) => void,
 ) {
   const ref = useRef<HTMLDivElement>(null)
-  const onCompleteRef = useRef(onComplete)
-  onCompleteRef.current = onComplete
+  const notifyComplete = useEffectEvent((id: string) => onComplete?.(id))
 
   useLayoutEffect(() => {
     const el = ref.current
     const finish = () => {
       if (!completeId) return
       if (!isEntryGrowComplete(completeId)) markEntryGrowComplete(completeId)
-      onCompleteRef.current?.(completeId)
+      notifyComplete(completeId)
     }
 
     // 过程壳内消息禁止入场生长：会连着虚拟行反复 measure，造成整列高度抽搐
@@ -862,7 +859,7 @@ const LARGE_TOOL_GROUP_SIZE = 20
 const ToolGroup = memo(function ToolGroup({ tools, messageContext, isStreaming }: ToolGroupProps) {
   const { t } = useTranslation('message')
   // 组初次挂载时的工具数：这批由组级入场带出来，之后新增的卡自己播
-  const initialToolCountRef = useRef(tools.length)
+  const [initialToolCount] = useState(tools.length)
   const { descriptiveToolSteps, inlineToolRequests, immersiveMode, processCollapseEnabled } = useTheme()
   const { serverId, pendingPermissions, pendingQuestions } = useInlineToolRequests()
   const hasPendingInteraction =
@@ -985,20 +982,21 @@ const ToolGroup = memo(function ToolGroup({ tools, messageContext, isStreaming }
 
   // 组级入场：header 和第一张卡一起长出来，避免 header 先蹦、卡片再长。
   // 之后新加进来的卡自己播入场（idx >= 初始数量）。
-  const groupEnter = useCardEnter({
+  const {
+    ref: groupEnterRef,
+    willAnimate: groupWillAnimate,
+  } = useCardEnter({
     id: `group:${tools[0]?.id ?? 'empty'}`,
     created: tools[0]?.content.time.created ?? 0,
     enabled: !!isStreaming && showStepsHeader,
   })
   const setGroupRootRef = useCallback(
     (node: HTMLDivElement | null) => {
-      groupEnter.ref(node)
+      groupEnterRef(node)
       stepsRootRef(node)
     },
-    [groupEnter.ref, stepsRootRef],
+    [groupEnterRef, stepsRootRef],
   )
-  const initialToolCount = initialToolCountRef.current
-
   // 只 map 一次：有 header 时受 expand mount 控制，无 header 时始终挂载
   const toolParts =
     !showStepsHeader || shouldRenderBody
@@ -1013,7 +1011,7 @@ const ToolGroup = memo(function ToolGroup({ tools, messageContext, isStreaming }
             descriptive={descriptiveToolSteps}
             isStreaming={isStreaming}
             lazyBody={isLargeGroup}
-            skipEnter={groupEnter.willAnimate && idx < initialToolCount}
+            skipEnter={groupWillAnimate && idx < initialToolCount}
           />
         ))
       : null

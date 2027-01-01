@@ -228,6 +228,8 @@ export function buildChatPageViewModel(
 
 export function useChatPageViewModel(messages: SessionMessageInfo[], showNotices = false): ChatPageViewModel {
   const previousRef = useRef<ChatPageViewModel | undefined>(undefined)
+  /* eslint-disable react-hooks/refs -- previousRef 是纯稳定化缓存（复用未变化的派生数组/集合），
+     不驱动渲染；改成 state 会引入额外 render，改成每次重算会让下游 memo 大面积失效。 */
   return useMemo(() => {
     const viewModel = measurePerf(
       'chat.pageViewModel',
@@ -238,4 +240,5 @@ export function useChatPageViewModel(messages: SessionMessageInfo[], showNotices
     previousRef.current = viewModel
     return viewModel
   }, [messages, showNotices])
+  /* eslint-enable react-hooks/refs */
 }

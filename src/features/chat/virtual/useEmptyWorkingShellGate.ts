@@ -11,6 +11,9 @@ export function useEmptyWorkingShellGate(isStreaming: boolean, extraDelayMs: num
   const readyRef = useRef(new Set<string>())
   const timersRef = useRef(new Map<string, number>())
   const streamingRef = useRef(isStreaming)
+  // 渲染期同步最新 streaming 状态：子项入场动画的 layout effect 可能在本组件的
+  // effect 之前完成，若改到 effect 同步会让那一次回调读到旧值并多做一轮武装。
+  // eslint-disable-next-line react-hooks/refs -- keeps animation callbacks on the latest streaming value
   streamingRef.current = isStreaming
   const [version, setVersion] = useState(0)
 
@@ -49,9 +52,10 @@ export function useEmptyWorkingShellGate(isStreaming: boolean, extraDelayMs: num
   }, [isStreaming, clear])
 
   useEffect(() => {
+    const timers = timersRef.current
     return () => {
-      for (const timer of timersRef.current.values()) window.clearTimeout(timer)
-      timersRef.current.clear()
+      for (const timer of timers.values()) window.clearTimeout(timer)
+      timers.clear()
     }
   }, [])
 

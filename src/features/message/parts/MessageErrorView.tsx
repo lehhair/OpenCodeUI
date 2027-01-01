@@ -7,7 +7,8 @@ import { CodeBlock } from '../../../components/CodeBlock'
 import { useUiDisclosureState } from '../../../utils/uiDisclosureState'
 import { useNow } from '../../../hooks/useNow'
 import { isInterruptedError, unwrapErrorMessage } from '../../../utils/errorMessage'
-import { chevronClass, MessageExpandPanel, useMessageExpandRender } from '../messageExpand'
+import { MessageExpandPanel } from '../messageExpand'
+import { chevronClass, useMessageExpandRender } from '../messageExpandCore'
 
 interface MessageErrorViewProps {
   /** v2 原生结构化错误：`{ type, message, status?, response? }` */

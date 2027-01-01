@@ -363,7 +363,7 @@ export function useSessionManager({
         onError?.(error instanceof Error ? error : new Error(String(error)))
       }
     },
-    [onLoadComplete, onError, onSessionMissing],
+    [onLoadComplete, onError, onSessionMissing, prependHistoryPage],
   )
 
   // 保持 ref 同步，避免 effect 依赖 loadSession 导致重复触发

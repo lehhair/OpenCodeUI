@@ -12,6 +12,9 @@
 //   v1: string[][]        —— 每个问题一个位置数组
 //   v2: { [key]: FormValue } —— 按字段 key 索引的键值对象
 // ============================================
+// 表单状态/字段渲染共享同一套 API 类型与作答语义，刻意 co-locate 在一个复合模块；
+// 完整拆分会把简单 import 变成多文件协调，收益低于同步成本。
+/* eslint-disable react-refresh/only-export-components */
 
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'

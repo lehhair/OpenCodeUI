@@ -47,7 +47,9 @@ export function useAutoRefresh(
   },
 ): void {
   const refreshRef = useRef(refresh)
-  refreshRef.current = refresh
+  useEffect(() => {
+    refreshRef.current = refresh
+  }, [refresh])
 
   const pendingRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 

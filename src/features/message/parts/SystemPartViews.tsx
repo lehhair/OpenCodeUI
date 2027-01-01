@@ -9,8 +9,10 @@ import { useTheme } from '../../../hooks/useTheme'
 import type { SessionMessageAssistant, SessionMessageCompaction, SessionMessageInfo } from '@opencode/client/promise'
 import { useUiDisclosureState } from '../../../utils/uiDisclosureState'
 import { unwrapErrorMessage } from '../../../utils/errorMessage'
-import { chevronClass, MessageExpandPanel, useMessageExpandRender } from '../messageExpand'
-import { ForkActionButton, UndoActionButton, useMessageActionBarClass } from '../MessageActionBar'
+import { MessageExpandPanel } from '../messageExpand'
+import { chevronClass, useMessageExpandRender } from '../messageExpandCore'
+import { ForkActionButton, UndoActionButton } from '../MessageActionBar'
+import { useMessageActionBarClass } from '../useMessageActionBarClass'
 import { StepFinishPartView, type StepFinishInfo } from './StepFinishPartView'
 
 // ============================================

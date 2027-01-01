@@ -67,6 +67,8 @@ export function BtwDialog({ isOpen, onClose, sessionId, serverId, initialQuestio
   useEffect(() => {
     if (!isOpen || askNonce === undefined || askedNonceRef.current === askNonce) return
     askedNonceRef.current = askNonce
+    // ask() 在发起请求前初始化问题/答案/加载态；这是对「带参数打开」外部信号的同步响应。
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- respond to a new askNonce request
     if (initialQuestion?.trim()) void ask(initialQuestion)
   }, [isOpen, askNonce, initialQuestion, ask])
 
@@ -75,6 +77,8 @@ export function BtwDialog({ isOpen, onClose, sessionId, serverId, initialQuestio
     if (!isOpen) {
       controllerRef.current?.abort()
       controllerRef.current = null
+      // 关闭时清掉挂起态，保证下次打开从干净状态开始（这里不是派生渲染状态）。
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset transient request state on close
       setPending(false)
     }
   }, [isOpen])

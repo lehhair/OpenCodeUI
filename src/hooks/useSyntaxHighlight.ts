@@ -341,7 +341,6 @@ export function useStreamingSyntaxHighlight(
       disposeShikiWorkerKey(previousKey)
       accumulatorRef.current = null
       // 换语言/主题后旧 token 的颜色和语法都不对，先清掉等新结果
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- 与 worker 的旧输出解耦，属于外部状态同步
       setOutputState(null)
       lastRequestAtRef.current = 0
     }

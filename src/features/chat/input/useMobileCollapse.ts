@@ -87,6 +87,8 @@ export function useMobileCollapse({
     prevHasContentRef.current = hasContent
     if (!previous || hasContent) return
     if (justClearedTimerRef.current) clearTimeout(justClearedTimerRef.current)
+    // 文本刚被清空时进入 4s 的输入保护窗口；这是定时器触发的瞬时 UI 状态。
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start a timed input-protection window
     setJustCleared(true)
     justClearedTimerRef.current = setTimeout(() => {
       justClearedTimerRef.current = null

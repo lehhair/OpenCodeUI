@@ -205,7 +205,6 @@ export function useProviderConnectionController(options: ProviderConnectionContr
         options.pollInterval ?? 1_000,
       )
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [finish, t, options.pollInterval],
   )
 
@@ -302,7 +301,6 @@ export function useProviderConnectionController(options: ProviderConnectionContr
     if (loading || autoStartedRef.current || methods.length !== 1) return
     autoStartedRef.current = true
     void select(0)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, methods, select])
 
   const reset = useCallback(() => {
@@ -336,7 +334,6 @@ export function useProviderConnectionController(options: ProviderConnectionContr
       )
       await finish()
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [formAnswer, finish, options.keyProvider],
   )
 
@@ -358,7 +355,6 @@ export function useProviderConnectionController(options: ProviderConnectionContr
       await finish()
       return undefined
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [authorization, finish, t],
   )
 
@@ -382,7 +378,6 @@ export function useProviderConnectionController(options: ProviderConnectionContr
         )
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const busy = loading || state === 'pending'

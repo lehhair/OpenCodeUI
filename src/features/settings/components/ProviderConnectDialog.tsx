@@ -47,6 +47,8 @@ export function ProviderConnectDialog({ isOpen, onClose, directory, serverId, in
   const [selected, setSelected] = useState<string | undefined>(initialProvider)
 
   useEffect(() => {
+    // 每次重新打开都回到调用方指定的初始 provider（关闭后保留旧选择是错误行为）。
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync the initial provider when the dialog opens
     if (isOpen) setSelected(initialProvider)
   }, [isOpen, initialProvider])
 

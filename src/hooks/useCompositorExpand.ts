@@ -31,9 +31,11 @@ export function useCompositorExpand(open: boolean, animate = true) {
 
   useLayoutEffect(() => {
     if (!enabled) {
+      /* eslint-disable react-hooks/set-state-in-effect -- sync animation mode when compositor animation is unavailable */
       setLayoutOpen(open)
       setUseGridTransition(true)
       setKeepAnimating(false)
+      /* eslint-enable react-hooks/set-state-in-effect */
       prevOpenRef.current = open
       clearExpandStyles(contentRef.current)
       return

@@ -222,7 +222,7 @@ export const MentionMenu = forwardRef<MentionMenuHandle, MentionMenuProps>(funct
           // Agent 列表（只在根目录且无过滤时显示，或过滤匹配时显示）
           const agentItems: MentionItem[] =
             path === '.'
-              ? agentsRef.current
+              ? (agentsRef.current ?? [])
                   .filter(a => !a.hidden && a.mode === 'subagent')
                   .filter(a => !lowerFilter || a.name.toLowerCase().includes(lowerFilter))
                   .map(a => createItem('agent', a.name, a.name, a.description))
@@ -290,10 +290,15 @@ export const MentionMenu = forwardRef<MentionMenuHandle, MentionMenuProps>(funct
   // 搜索逻辑 - 基于 query prop
   // 依赖里故意排除 agents/excludeValues：流式输出期间这些引用可能变化，
   // 但它们只影响过滤结果（在 setItems 时已处理），不应触发重新搜索和重置 selectedIndex。
-  const agentsRef = useRef(agents)
-  const excludeValuesRef = useRef(excludeValues)
-  agentsRef.current = agents
-  excludeValuesRef.current = excludeValues
+  const agentsRef = useRef<ApiAgent[] | null>(null)
+  const excludeValuesRef = useRef<Set<string> | undefined>(undefined)
+  // 在 commit 后、任何搜索异步回调执行前同步最新引用，避免渲染期改 ref。
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- latest-value ref sync; not mutating the prop
+    agentsRef.current = agents
+    // eslint-disable-next-line react-hooks/immutability -- latest-value ref sync; not mutating the prop
+    excludeValuesRef.current = excludeValues
+  })
 
   useEffect(() => {
     if (!isOpen) return
@@ -338,7 +343,7 @@ export const MentionMenu = forwardRef<MentionMenuHandle, MentionMenuProps>(funct
           })
 
           const lowerQuery = query.toLowerCase()
-          const agentItems = agentsRef.current
+          const agentItems = (agentsRef.current ?? [])
             .filter(a => !a.hidden && a.mode === 'subagent')
             .filter(a => a.name.toLowerCase().includes(lowerQuery))
             .map(a => createItem('agent', a.name, a.name, a.description))

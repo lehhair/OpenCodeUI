@@ -88,7 +88,6 @@ export function usePersistedDraft({ storageKey, text, attachments, setText, setA
         // 存储满/不可用时草稿退化为内存态
       }
     }, SAVE_DEBOUNCE_MS)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey, text, attachments])
 
   // 卸载清理定时器

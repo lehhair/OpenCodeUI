@@ -1148,7 +1148,7 @@ const MarkdownDomBlock = memo(function MarkdownDomBlock({
         )
       : getCachedHtml(renderSrc, isReasoning, renderHtml)
     applyHtml(html)
-  }, [renderSrc, isReasoning, isLive, renderHtml, linkSessions, parseKey])
+  }, [renderSrc, isReasoning, isLive, renderHtml, enableFade, linkSessions, parseKey])
 
   const handleClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return

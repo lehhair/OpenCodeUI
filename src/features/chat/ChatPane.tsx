@@ -73,6 +73,10 @@ interface ChatPaneProps {
 const EMPTY_STRING_ARRAY: string[] = []
 const EMPTY_BACKGROUND_TASKS: never[] = []
 
+function isWebsearchForm(form: { metadata?: unknown }): boolean {
+  return (form.metadata as Record<string, unknown> | undefined)?.kind === 'websearch.provider'
+}
+
 // ============================================
 // Compact viewport shell for split panes.
 // Layout/presentation stay fixed; enableCollapsedInputDock is inherited from the
@@ -468,7 +472,10 @@ export const ChatPane = memo(function ChatPane({
   // second low-priority render lane.
   const deferredMessageView = useDeferredValue(shouldDeferMessages ? messageView : null)
   const renderedMessagesView = shouldDeferMessages && deferredMessageView ? deferredMessageView : messageView
-  const renderedMessages = renderedMessagesView.sessionId === routeSessionId ? renderedMessagesView.messages : []
+  const renderedMessages = useMemo(
+    () => (renderedMessagesView.sessionId === routeSessionId ? renderedMessagesView.messages : []),
+    [renderedMessagesView, routeSessionId],
+  )
   const isRenderingDeferredMessages = renderedMessages !== messages
   // 队列回声投影（官方 visibleTimelineMessages 同款）：
   // queue 回声隐藏（由队列气泡呈现），steer 回声挪到转写末尾
@@ -667,7 +674,6 @@ export const ChatPane = memo(function ChatPane({
     // 同模型恢复：v2 的 agent 也是会话级状态
     restoreAgentFromMessage(messageStore.getSessionState(routeSessionId)?.agent)
     // Streaming only changes message content; agent restoration follows session/load boundaries.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeSessionId, messages.length, loadState, restoreAgentFromMessage])
 
   // ============================================
@@ -1006,17 +1012,18 @@ export const ChatPane = memo(function ChatPane({
       childSessionVersion,
     ],
   )
-  const isWebsearchForm = (form: (typeof allPendingForms)[number]) =>
-    (form.metadata as Record<string, unknown> | undefined)?.kind === 'websearch.provider'
   // inline 模式底部只渲染未认领的；非 inline 模式维持原样（全量会话级弹窗）。
   // 提问维持原有优先级：有待处理权限时提问排队不弹。
   const visiblePermissionRequests = inlineToolRequests ? unclaimed.permissions : pendingPermissionRequests
-  const visibleQuestionRequests =
-    visiblePermissionRequests.length === 0
-      ? inlineToolRequests
-        ? unclaimed.questions.filter(form => !isWebsearchForm(form))
-        : pendingQuestionRequests
-      : []
+  const visibleQuestionRequests = useMemo(
+    () =>
+      visiblePermissionRequests.length === 0
+        ? inlineToolRequests
+          ? unclaimed.questions.filter(form => !isWebsearchForm(form))
+          : pendingQuestionRequests
+        : [],
+    [inlineToolRequests, pendingQuestionRequests, unclaimed.questions, visiblePermissionRequests],
+  )
   const visibleWebsearchRequest =
     visiblePermissionRequests.length === 0
       ? inlineToolRequests

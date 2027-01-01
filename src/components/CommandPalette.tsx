@@ -164,6 +164,9 @@ export function CommandPalette({ isOpen, onClose, commands, directory, sessions,
   useEffect(() => {
     const q = query.trim()
     if (!q || !onOpenFile) {
+      // 清空上次查询的异步结果；查询条件变化必须同步丢弃旧文件结果，
+      // 否则空查询下仍会短暂展示毫不相关的结果。
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale async search results
       setFileEntries([])
       return
     }

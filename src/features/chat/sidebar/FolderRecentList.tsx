@@ -1,3 +1,6 @@
+// 文件夹列表与拖拽/折叠 hooks 是同源复合原语，刻意 co-locate；
+// 完整拆分会把简单 import 变成多文件协调，收益低于同步成本。
+/* eslint-disable react-refresh/only-export-components */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ApiSession } from '../../../api'

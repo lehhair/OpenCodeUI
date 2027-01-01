@@ -9,12 +9,7 @@ import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { currentToolInput, currentToolMetadata } from '../../../../types/api/toolState'
 import type { ToolRendererProps } from '../types'
-
-/** 技能名：input.name 优先，metadata.name 兜底（官方 skillToolName 同款） */
-export function skillToolName(input: Record<string, unknown>, metadata: Record<string, unknown>): string | undefined {
-  const name = input.name ?? metadata.name
-  return typeof name === 'string' && name ? name : undefined
-}
+import { skillToolName } from './skillToolName'
 
 export const SkillRenderer = memo(function SkillRenderer({ part }: ToolRendererProps) {
   const { t } = useTranslation('message')

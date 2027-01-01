@@ -349,6 +349,22 @@ npm run type-check
 
 GitHub Actions 的 `Build Validation` workflow 会在 PR 和 `main` 分支 push 时运行同一套校验。
 
+### Live 联调
+
+普通单元测试会跳过真实服务器用例。live 冒烟默认连接 2.x 服务端（`4096` 与 `4199`，密码 `test123`，见各 live 测试顶部注释）：
+
+```bash
+# 终端 1 / 2
+OPENCODE_PASSWORD=test123 opencode serve --port 4096 --hostname 127.0.0.1
+OPENCODE_PASSWORD=test123 opencode serve --port 4199 --hostname 127.0.0.1
+
+# 终端 3
+npm run test:live
+npm run test:live:reconnect
+```
+
+PowerShell 等价写法为 `$env:OPENCODE_PASSWORD='test123'; opencode serve --port 4096 --hostname 127.0.0.1`。`test:live` 会通过 opencode 的免费模型真实发送一条 `pong` 消息，需要网络和可用凭据；重连用例运行期间需要从外部杀掉并重启 4096 服务。
+
 ### 发版准备
 
 正式发版时，优先使用下面这条命令，它会先跑完整校验，再执行版本号和 changelog 更新：

@@ -13,7 +13,8 @@ import { ContentBlock } from '../../../components'
 import { getTurnDiff } from '../../../api/session'
 import type { FileDiff } from '../../../api/types'
 import { useUiDisclosureState } from '../../../utils/uiDisclosureState'
-import { MessageExpandPanel, useMessageExpandRender } from '../messageExpand'
+import { MessageExpandPanel } from '../messageExpand'
+import { useMessageExpandRender } from '../messageExpandCore'
 import { cacheTurnDiff, getCachedTurnDiff } from './turnDiffCache'
 
 /** 官方 turnDiffFileLimit 同款：列表默认最多露 5 个文件 */

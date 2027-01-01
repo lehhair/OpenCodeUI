@@ -1,7 +1,6 @@
 import { memo, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SpinnerIcon, SplitIcon, UndoIcon } from '../../components/Icons'
-import { useInputCapabilities } from '../../hooks/useInputCapabilities'
 import type { SessionMessageInfo } from '@opencode/client/promise'
 
 /**
@@ -10,14 +9,6 @@ import type { SessionMessageInfo } from '@opencode/client/promise'
  * 从 MessageRenderer 抽出来，供 UserMessageView / AssistantMessageView /
  * CompactionPartView 共用——后者不能反向 import MessageRenderer（循环依赖）。
  */
-
-/** PC 精细指针：默认隐藏，悬浮消息/聚焦时显示；触控优先设备始终显示 */
-export function useMessageActionBarClass() {
-  const { preferTouchUi } = useInputCapabilities()
-  return preferTouchUi
-    ? 'flex items-center gap-1 transition-opacity'
-    : 'flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto focus-within:pointer-events-auto transition-opacity'
-}
 
 interface UndoActionButtonProps {
   /** 回退目标消息 id（用户消息或 compaction 等可回退边界） */

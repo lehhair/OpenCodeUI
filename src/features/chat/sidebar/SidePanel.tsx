@@ -642,6 +642,9 @@ export function SidePanel({
     return readServerWorkspaces(serverId).map(
       dir => ({ path: dir, addedAt: 0 } as (typeof savedDirectories)[number]),
     )
+  // storageVersionSnapshot 是 per-server 工作区存储的版本号：新增/排序工作区后必须重新读取，
+  // 即使它没有直接出现在回调体中，也是有意保留的失效依赖。
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional storage invalidation key
   }, [multiServerConfig, storageVersionSnapshot])
 
   const selectorProjectGroups = useMemo<ProjectItem[]>(() => {
@@ -686,16 +689,17 @@ export function SidePanel({
     }
   }, [sidebarDirectory, folderProjectGroups, globalProject, normalizedSidebarDirectory])
 
+  const sidebarVcsBranchCurrent = sidebarDirectoryVcsInfo?.branch?.current
   const currentProjectLabel = useMemo(() => {
     const baseLabel = currentProject?.name || t('sidebar.global')
     if (!sidebarDirectory || currentProject?.id === 'global') return baseLabel
 
     // v2 的 branch 是 { current?, default? }，不是字符串（v1 才是）
-    const branchLabel = sidebarDirectoryVcsInfo?.branch?.current ?? (isSidebarDirectoryVcsLoading ? '...' : undefined)
+    const branchLabel = sidebarVcsBranchCurrent ?? (isSidebarDirectoryVcsLoading ? '...' : undefined)
     return branchLabel ? `${baseLabel} · ${branchLabel}` : baseLabel
   }, [
     sidebarDirectory,
-    sidebarDirectoryVcsInfo?.branch?.current,
+    sidebarVcsBranchCurrent,
     currentProject?.id,
     currentProject?.name,
     isSidebarDirectoryVcsLoading,

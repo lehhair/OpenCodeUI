@@ -544,7 +544,7 @@ export const ChatArea = memo(
       const spacerHeight = bottomSpacerHeight(bottomPadding)
       // 贴底判断必须读 ref：wheel→stop 后 state 还没 re-render，
       // 若仍用 state，同一帧的 ResizeObserver 会误判仍可贴底。
-      const shouldAnchorBottom = () => !userScrolledRef.current
+      const shouldAnchorBottom = useCallback(() => !userScrolledRef.current, [userScrolledRef])
 
       // ── 滚动状态（同步计算，不使用 rAF） ──
       // prevState.bottom 仍是几何贴底，给 scrollToBottomIfAtBottom 用。
@@ -578,7 +578,6 @@ export const ChatArea = memo(
       const cachedSizeByKey = useMemo(
         () => buildCachedSizeMap(initialCacheRef.current),
         // 只在 mount 读一次
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         [],
       )
       /**
@@ -688,19 +687,25 @@ export const ChatArea = memo(
       })
 
       // 一次性 overrides（resizeItem + shouldAdjust）——对齐 oc
-      measurementsHolder.current = (virtualizer as any).measurementsCache
+      // virtual-core 的 getScrollOffset / scrollAdjustments 是 private；这里只读它们，
+      // 不改变库行为，用窄类型替代 any，避免把整个 virtualizer 都退化成无类型。
+      const virtualizerPrivates = virtualizer as unknown as {
+        getScrollOffset?: () => number
+        scrollAdjustments?: number
+      }
+      measurementsHolder.current = virtualizer.measurementsCache
       const overridesApplied = useRef(false)
       if (!overridesApplied.current) {
         const origResize = virtualizer.resizeItem
         virtualizer.resizeItem = (index: number, size: number) => {
-          const item = (virtualizer as any).measurementsCache[index]
-          const prev = item ? ((virtualizer as any).itemSizeCache.get(item.key) ?? item.size) : undefined
+          const item = virtualizer.measurementsCache[index]
+          const prev = item ? (virtualizer.itemSizeCache.get(item.key) ?? item.size) : undefined
           const root = scrollRef.current
 
           // dev 诊断：只看视口上方的行——它们的尺寸修正才会引发位置补偿
           if (import.meta.env.DEV && item && prev !== undefined && root) {
             const drift = Math.abs(size - prev)
-            const offset = (virtualizer as any).getScrollOffset?.() ?? 0
+            const offset = virtualizerPrivates.getScrollOffset?.() ?? 0
             if (drift > 4 && item.end <= offset) {
               const stats = sizeDriftRef.current
               stats.count += 1
@@ -745,7 +750,7 @@ export const ChatArea = memo(
           // 离底时的阅读位置由 shouldAdjustScrollPositionOnItemSizeChange
           // （上方条目补偿）+ prepend 锚点负责。
           {
-            const opts = (virtualizer as any).options
+            const opts = virtualizer.options
             const origAnchor = opts.anchorTo
             opts.anchorTo = 'start'
             origResize(index, size)
@@ -768,11 +773,15 @@ export const ChatArea = memo(
             })
           }
         }
-        virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item: VirtualItem, _delta: number, instance: any) => {
+        virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
           if (shouldAnchorBottom()) return false
-          const offset = instance.getScrollOffset?.() ?? 0
+          const instancePrivates = instance as unknown as {
+            getScrollOffset?: () => number
+            scrollAdjustments?: number
+          }
+          const offset = instancePrivates.getScrollOffset?.() ?? 0
           // 只补偿完全在视口上方的行：跨过顶边的行自身变高不会推动下面的内容
-          if (item.end > offset + (instance.scrollAdjustments ?? 0)) return false
+          if (item.end > offset + (instancePrivates.scrollAdjustments ?? 0)) return false
           // 首次测量（还没有缓存尺寸）无论往哪滚都要补偿——否则估算和实测的
           // 差额会一直留在那里；只有「重新测量」在向上滚时跳过，避免
           // 一圈接一圈的尺寸修正把滚动顶得一跳一跳。
@@ -934,7 +943,7 @@ export const ChatArea = memo(
         }
         frame = requestAnimationFrame(tick)
         return () => cancelAnimationFrame(frame)
-      }, [isStreaming, pinToBottom])
+      }, [isStreaming, pinToBottom, userScrolledRef])
 
       // ── 事件处理 ──
       const onScroll = useCallback(() => {
@@ -1031,7 +1040,7 @@ export const ChatArea = memo(
         if (timeline.length === 0) return
         if (!shouldAnchorBottom() || prependLoading.current) return
         pinToBottom()
-      }, [timeline.length, pinToBottom])
+      }, [timeline.length, pinToBottom, shouldAnchorBottom])
 
       // retry/error 出现消失、输入框高度变 → 底部 footer 高度变，贴底时要跟着滚
       // 否则重试条进出后 scrollTop 停在旧位置，看起来没贴底
@@ -1044,7 +1053,7 @@ export const ChatArea = memo(
           if (shouldAnchorBottom()) pinToBottom()
         })
         return () => cancelAnimationFrame(frame)
-      }, [footerPinKey, pinToBottom])
+      }, [footerPinKey, pinToBottom, shouldAnchorBottom])
 
       // 用户返回底部时重新贴底
       const userScrolledInit = useRef(false)
@@ -1198,6 +1207,7 @@ export const ChatArea = memo(
           autoPause,
           autoMarkAuto,
           pinToBottom,
+          userScrolledRef,
           virtualizer,
           timeline,
           visibleMessages,

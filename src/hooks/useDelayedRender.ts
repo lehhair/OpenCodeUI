@@ -28,6 +28,8 @@ export function useDelayedRender(
   useEffect(() => {
     if (show) {
       if (mountDelayMs <= 0) {
+        // 保持 shouldRender 与 show 同步，确保随后收起时仍能走延迟卸载。
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- keep delayed-unmount state in sync with immediate open
         setShouldRender(true)
         return
       }

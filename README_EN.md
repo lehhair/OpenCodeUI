@@ -299,6 +299,22 @@ npm run type-check
 
 GitHub Actions runs the same checks in the `Build Validation` workflow for every PR and every push to `main`.
 
+### Live Integration Tests
+
+Regular unit tests skip real-server cases. The live smoke tests expect OpenCode 2.x servers on ports `4096` and `4199` with password `test123` by default (see the comments atop each live test):
+
+```bash
+# Terminals 1 and 2
+OPENCODE_PASSWORD=test123 opencode serve --port 4096 --hostname 127.0.0.1
+OPENCODE_PASSWORD=test123 opencode serve --port 4199 --hostname 127.0.0.1
+
+# Terminal 3
+npm run test:live
+npm run test:live:reconnect
+```
+
+The PowerShell equivalent is `$env:OPENCODE_PASSWORD='test123'; opencode serve --port 4096 --hostname 127.0.0.1`. `test:live` sends a real `pong` prompt through an OpenCode free model, so it needs network access and valid provider credentials. The reconnect test requires killing and restarting the 4096 server while it runs.
+
 ### Release Preparation
 
 For a real release, prefer the command below. It runs the full validation suite first, then updates versions and the changelog:

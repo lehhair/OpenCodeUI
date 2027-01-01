@@ -33,7 +33,8 @@ import { diffLineStats } from '../../../utils/diffUtils'
 import { resolveTaskChildSessionRef } from '../../../utils/taskChildBinding'
 import { executeSubCallSummary, parseCodeModeToolCalls } from './executeSubCallSummary'
 import { MSG_SPACING } from '../messageSpacing'
-import { MessageExpandPanel, useMessageExpandRender } from '../messageExpand'
+import { MessageExpandPanel } from '../messageExpand'
+import { useMessageExpandRender } from '../messageExpandCore'
 
 // ============================================
 // ToolPartView - 单个工具调用
@@ -172,18 +173,18 @@ export const ToolPartView = memo(function ToolPartView({
   // 提前量取 2 屏，和虚拟列表预渲染窗口对齐，滚到时输出已经挂好了。
   const { ref: nearRef, near } = useNearViewport('200% 0px', lazyBody)
   // 流式中新到的卡片：高度 0 → 实际 + 淡入，和文字一样是长出来的
-  const cardEnter = useCardEnter({
+  const { ref: cardEnterRef } = useCardEnter({
     id: part.id,
     created: part.time.created,
     enabled: isStreaming && !skipEnter,
   })
   const setRootRef = useCallback(
     (node: HTMLDivElement | null) => {
-      cardEnter.ref(node)
+      cardEnterRef(node)
       rootRef(node)
       nearRef(node)
     },
-    [cardEnter.ref, nearRef, rootRef],
+    [cardEnterRef, nearRef, rootRef],
   )
   const forcedExpanded = hasPendingInteraction || permissionResolved || isChildFullscreen
   const effectiveExpanded = expanded || forcedExpanded
